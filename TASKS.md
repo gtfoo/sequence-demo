@@ -13,7 +13,8 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
       `tests/api.test.mjs` (37 checks). Measured: ~83 MB idle, ~113 MB peak
       with a 64 MB heap cap, not the ~50 MB first estimated; any Node server
       costs about this on the box. Next: owner's call on hosting given that
-      number, then the droplet allocation letter, the client UI, CI release.
+      number: asked the droplet agent (letter 2026-11-28) whether there is room.
+      Then the client UI and the CI release step.
       from: owner, accounts request, 2026-11-28
 - [ ] Detect an outdated saved copy and offer the new example (the owner hit
       this on 2026-11-28 and had to reset by hand).

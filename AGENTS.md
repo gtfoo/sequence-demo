@@ -18,7 +18,7 @@ In View mode you click a call to see its payload, headers and a talking point,
 focus a participant to see everything it sends, receives and gets as webhooks,
 and switch decision branches on the diagram. In Edit mode you build the diagram
 on the canvas itself (drag between lifelines, drag to reorder, double-click to
-rename), with the detailed fields in the sidebar. The example flow is a Stripe
+rename, right-click for actions or to add at a spot), with the detailed fields in the sidebar. The example flow is a Stripe
 card payment with 3D Secure, an issuer decision and a refund.
 
 ## One page, two places it runs
@@ -81,8 +81,8 @@ card payment with 3D Secure, an issuer decision and a refund.
 ## Tests
 
 `npm test` runs `tests/editor.test.js`: the real page in jsdom, driven by
-clicks, pointer drags and keys (93 checks, including the API picker against the
-real catalogs). Run it before calling anything
+clicks, pointer drags and keys (110 checks, including the API picker against the
+real catalogs and the right-click menu). Run it before calling anything
 done, and against `out/index.html` after a build change
 (`node tests/editor.test.js out/index.html`). Change a check only when the
 example or the behaviour deliberately changed, and say so in the commit.

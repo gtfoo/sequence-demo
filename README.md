@@ -7,7 +7,8 @@ Interactive sequence diagrams for presales demos.
   everything else faded. Switch decision branches right on the diagram, and
   step through with the arrow keys.
 - **Edit:** drag between lifelines to add a call (its response is added for
-  you), drag to reorder, double-click any text to rename. The sidebar holds the
+  you), drag to reorder, double-click any text to rename. Right-click anything
+  for its actions, or blank space to add a step, End, Go back or new flow there. The sidebar holds the
   details: endpoints, headers, bodies, branches, participants and flows.
 - **API catalogs:** pick an endpoint instead of typing it. Choose Stripe,
   Claude, OpenAI, ElevenLabs, Twilio, Alpaca or CyberSource, type a few
@@ -29,7 +30,7 @@ It is one HTML file with no build dependencies:
 
 ```bash
 npm run build        # writes out/index.html
-npm test             # 72 end-to-end checks in jsdom
+npm test             # 110 end-to-end checks in jsdom
 ```
 
 Open `out/index.html` in a browser. Edits are saved in that browser only;

@@ -280,6 +280,17 @@ body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transpa
 .api-opt mark { background: color-mix(in srgb, var(--c-amber) 28%, transparent); color: inherit; border-radius: 2px; }
 .api-prov { font-size: 11.5px; color: var(--muted); }
 .api-prov code { font-family: var(--mono); font-size: 11px; }
+
+/* Right-click menu */
+.cmenu { position: absolute; z-index: 8; min-width: 220px; max-width: 300px; padding: 4px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / .16); display: flex; flex-direction: column; }
+.cm-head { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 6px 10px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-radius: 6px; background: none; cursor: pointer; font-size: 13px; color: var(--fg); }
+.cm-item:hover, .cm-item:focus-visible { background: var(--sel); outline: none; }
+.cm-item[disabled] { color: var(--faint); cursor: default; background: none; }
+.cm-item.on .cm-l::before { content: "✓ "; color: var(--fg-2); }
+.cm-item.danger { color: var(--danger); }
+.cm-k { font: 500 11px var(--mono); color: var(--faint); white-space: nowrap; }
+.cm-sep { height: 1px; background: var(--line); margin: 4px 6px; }
 /* Sidebar */
 .side { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; min-height: 0; }
 .side-inner {
@@ -484,6 +495,7 @@ pre.code { margin: 0; padding: 12px 14px; background: var(--code-bg); border-rad
       </svg>
       <div class="etool" id="etool" role="toolbar" aria-label="Edit selection" hidden></div>
       <input class="inline" id="inline" type="text" aria-label="Edit text" autocomplete="off" hidden>
+      <div class="cmenu" id="cmenu" role="menu" aria-label="Actions" hidden></div>
       <div class="zoombar" role="group" aria-label="Zoom">
         <button type="button" data-act="zoom-out" aria-label="Zoom out">&minus;</button>
         <button type="button" class="pct" id="pct" data-act="zoom-reset" title="Reset to 100%">100%</button>
@@ -1579,11 +1591,12 @@ function opPMove(dir) {
   const i = P.indexOf(p), j = i + dir; if (j < 0 || j >= P.length) return;
   [P[i], P[j]] = [P[j], P[i]]; commit(); render();
 }
-function opAddParticipant() {
+function opAddParticipant(at) {
   const used = new Set(FLOW.participants.map(p => p.color));
   const color = COLOR_NAMES.find(c => !used.has(c)) || COLOR_NAMES[FLOW.participants.length % COLOR_NAMES.length];
   const p = { id: uniqueId("p"), name: "New participant", sub: "", role: "", desc: "", color, checklist: [] };
-  FLOW.participants.push(p); state.focus = p.id; state.sel = null; commit(); render();
+  if (at == null || at >= FLOW.participants.length) FLOW.participants.push(p); else FLOW.participants.splice(Math.max(0, at), 0, p);
+  state.focus = p.id; state.sel = null; commit(); render();
   const { w } = vpSize(); if (view.x + W * view.s > w) { view.x = w - W * view.s - 16; applyView(); }
   startInline("pname:" + p.id);
 }
@@ -2085,6 +2098,7 @@ function sideEditOverview() {
         <li>Drag a participant box sideways to reorder participants</li>
         <li>Double-click any text to rename it, including sections and branch labels</li>
         <li>The toolbar above a selected step changes its type, direction and response. Its + button adds a step, an End, a Go back loop or a new flow below</li>
+        <li>Right-click anything for its actions, or blank canvas to add a step, End, Go back or new flow right there. The menu key or Shift+F10 opens it on the selection</li>
         <li>To branch a step, pick a Branch in its settings. "+ New decision here…" nests a decision inside the current branch</li>
       </ul>
       <kbd>Enter</kbd> rename · <kbd>Del</kbd> delete · <kbd>Alt</kbd>+<kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicate · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo
@@ -2605,6 +2619,7 @@ document.addEventListener("keydown", e => {
   if (e.target.matches && e.target.matches("input, textarea, select")) return;
   const mod = e.metaKey || e.ctrlKey, k = e.key;
   if (state.mode === "edit") {
+    if ((k === "ContextMenu" || (k === "F10" && e.shiftKey)) && (state.sel || state.focus)) { e.preventDefault(); openMenuForSelection(); return; }
     if (mod && k.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (mod && k.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
     if (mod && k.toLowerCase() === "d") { e.preventDefault(); if (state.sel) opDuplicate(); return; }
@@ -2628,6 +2643,185 @@ document.addEventListener("keydown", e => {
   else if (k === "d") { const d = usedDecisions()[0]; if (d) { const i = d.options.findIndex(o => o.id === state.choice[d.id]); setChoice(d.id, d.options[(i + 1) % d.options.length].id); } }
   else if (k === "Escape") { if (state.sel) { state.sel = null; render(); } else if (state.focus) { state.focus = null; render(); } }
 });
+
+/* ================= Right-click menu (Edit mode) ================= */
+// Right-click an object for its actions, or blank canvas to add something at that spot.
+// Opens from the keyboard with the menu key or Shift+F10 on the current selection.
+let cmItems = [], cmReturnFocus = null;
+const cmenu = () => $("cmenu");
+function hideMenu(restoreFocus) {
+  const el = cmenu(); if (!el || el.hidden) return;
+  el.hidden = true; el.innerHTML = ""; cmItems = [];
+  if (restoreFocus && cmReturnFocus && cmReturnFocus.isConnected) cmReturnFocus.focus();
+  cmReturnFocus = null;
+}
+function showMenu(items, clientX, clientY) {
+  const el = cmenu(); if (!el) return;
+  cmItems = items.filter(Boolean);
+  // drop leading, trailing and doubled separators
+  cmItems = cmItems.filter((it, i, a) => !(it.sep && (i === 0 || i === a.length - 1 || a[i - 1].sep)));
+  el.innerHTML = cmItems.map((it, i) => it.sep ? `<div class="cm-sep" role="separator"></div>`
+    : it.head ? `<div class="cm-head">${esc(it.head)}</div>`
+    : `<button type="button" role="menuitem${it.checked != null ? "radio" : ""}"${it.checked != null ? ` aria-checked="${!!it.checked}"` : ""} class="cm-item${it.danger ? " danger" : ""}${it.checked ? " on" : ""}" data-cm="${i}"${it.disabled ? " disabled" : ""}>
+        <span class="cm-l">${esc(it.label)}</span>${it.kbd ? `<span class="cm-k">${esc(it.kbd)}</span>` : ""}</button>`).join("");
+  el.hidden = false;
+  const box = $("canvas").getBoundingClientRect(), w = el.offsetWidth || 240, h = el.offsetHeight || 300;
+  let x = clientX - box.left, y = clientY - box.top;
+  if (x + w > box.width - 6) x = Math.max(6, x - w);
+  if (y + h > box.height - 6) y = Math.max(6, box.height - h - 6);
+  el.style.left = x + "px"; el.style.top = y + "px";
+  cmReturnFocus = document.activeElement;
+  const first = el.querySelector(".cm-item:not([disabled])"); if (first) first.focus();
+}
+function runMenuItem(i) {
+  const it = cmItems[i]; if (!it || it.disabled || !it.run) return;
+  hideMenu(false);
+  it.run();
+}
+
+const kindItems = m => isMsg(m) ? [
+  { sep: true },
+  ...MSG_KINDS.map(k => ({ label: KIND[k].label, checked: m.kind === k, run: () => { state.sel = m.id; opKind(k); } })),
+  { label: "Swap direction", run: () => { state.sel = m.id; opFlip(); } },
+  m.kind === "request" && !pairOf(m) ? { label: "Add response", run: () => { state.sel = m.id; opAddResponse(); } } : null
+] : [];
+function addBelowItems(m) {
+  return [
+    { sep: true },
+    { label: "Add step below", run: () => { state.sel = m.id; opAddAfter("request"); } },
+    { label: "Add End below", run: () => { state.sel = m.id; opAddAfter("end"); } },
+    { label: "Add Go back below", run: () => { state.sel = m.id; opAddAfter("goto"); } },
+    { label: "Add new flow below", run: () => { state.sel = m.id; opAddAfter("divider"); } }
+  ];
+}
+function newDecisionAround(m) {
+  const nd = { id: uniqueId("d"), question: "Decision?", options: [
+    { id: uniqueId("o"), label: "Yes", guard: "yes", tone: "ok", desc: "" }, { id: uniqueId("o") + "b", label: "No", guard: "no", tone: "bad", desc: "" }] };
+  if (m.alt) nd.parent = { ...m.alt };
+  FLOW.decisions.push(nd);
+  const group = m.kind === "request" ? blockOf(m) : [m];
+  group.forEach(x => { if (altKey(x) === altKey(m)) x.alt = { d: nd.id, o: nd.options[0].id }; });
+  state.choice[nd.id] = nd.options[0].id; state.sel = m.id;
+  commit(); render();
+  toast("New decision around this step. Double-click the question on the frame to rename it.", "Undo", undo);
+}
+function menuForItem(m) {
+  const msg = isMsg(m);
+  return [
+    { head: msg ? `Step ${m._n} · ${m.title}` : `${KIND[m.kind].label} · ${m.title}` },
+    { label: "Rename", kbd: "Enter", run: () => { state.sel = m.id; render(); startInline("title:" + m.id); } },
+    msg && m.kind !== "response" ? { label: "Pick endpoint from an API…", run: () => { state.sel = m.id; state.focus = null; render(); focusApiSearch(); } } : null,
+    ...kindItems(m),
+    ...addBelowItems(m),
+    { sep: true },
+    { label: "Move up", kbd: "Alt+↑", disabled: VIS.indexOf(m) <= 0, run: () => { state.sel = m.id; opMove(-1); } },
+    { label: "Move down", kbd: "Alt+↓", disabled: VIS.indexOf(m) >= VIS.length - 1, run: () => { state.sel = m.id; opMove(1); } },
+    m.kind !== "divider" ? { label: "Duplicate", kbd: "Ctrl+D", run: () => { state.sel = m.id; opDuplicate(); } } : null,
+    m.kind !== "divider" ? { label: m.alt ? "Branch again inside this branch" : "Put in a new decision", run: () => newDecisionAround(m) } : null,
+    anchorsApi ? { label: "Comment", kbd: "C", run: () => { state.sel = m.id; render(); commentOn("step:" + m.id, document.querySelector("[data-act='comment']")); } } : null,
+    { sep: true },
+    { label: "Delete", kbd: "Del", danger: true, run: () => { state.sel = m.id; state.focus = null; opDelete(); } }
+  ];
+}
+function menuForParticipant(p) {
+  const i = pIndex[p.id], n = FLOW.participants.length;
+  return [
+    { head: p.name },
+    { label: "Rename", kbd: "Enter", run: () => { state.focus = p.id; state.sel = null; render(); startInline("pname:" + p.id); } },
+    { label: "Edit subtitle", run: () => { state.focus = p.id; state.sel = null; render(); startInline("psub:" + p.id); } },
+    { sep: true },
+    { label: "Move left", disabled: i <= 0, run: () => { state.focus = p.id; opPMove(-1); } },
+    { label: "Move right", disabled: i >= n - 1, run: () => { state.focus = p.id; opPMove(1); } },
+    { label: "Add participant to the right", run: () => opAddParticipant(i + 1) },
+    { sep: true },
+    { label: "Delete participant", kbd: "Del", danger: true, run: () => { state.focus = p.id; state.sel = null; opDelete(); } }
+  ];
+}
+/* Blank canvas: add at the spot that was clicked, between the nearest lifelines. */
+function nearestLanes(x) {
+  const P = FLOW.participants; if (!P.length) return [];
+  let best = 0, bd = Infinity;
+  P.forEach((p, i) => { const d = Math.abs(cxOf(p.id) - x); if (d < bd) { bd = d; best = i; } });
+  const other = best + 1 < P.length ? best + 1 : best - 1;
+  return other >= 0 ? [P[best].id, P[other].id] : [P[best].id];
+}
+function addHere(kind, d) {
+  const lanes = nearestLanes(d.x), slot = slotAt(d.y);
+  let item;
+  if (kind === "request") { if (lanes.length < 2) return; item = newMessage(lanes[0], lanes[1]); }
+  else item = newItem(kind, lanes[0]);
+  inheritContext(item, slot); insertAt(item, slot);
+  if (item.kind === "goto") item.target = defaultTarget(item, FLOW.messages.indexOf(item));
+  const r = kind === "request" ? autoPair(item) : null;
+  state.sel = item.id; state.focus = null; commit(); render();
+  if (kind === "request" && (pById[item.to].api || pById[item.from].api)) focusApiSearch();
+  else startInline("title:" + item.id, r ? "title:" + r.id : null);
+}
+function menuForBlank(d) {
+  const lanes = nearestLanes(d.x), n = FLOW.participants.length;
+  const route = lanes.length === 2 ? `${pById[lanes[0]].name} → ${pById[lanes[1]].name}` : "";
+  return [
+    { head: "Add here" },
+    n >= 2 ? { label: `Step: ${route}`, run: () => addHere("request", d) } : { label: "Add two participants first", disabled: true },
+    n >= 1 ? { label: `End on ${pById[lanes[0]].name}`, run: () => addHere("end", d) } : null,
+    n >= 1 && VIS.some(isMsg) ? { label: `Go back from ${pById[lanes[0]].name}`, run: () => addHere("goto", d) } : null,
+    n >= 1 ? { label: "New flow divider", run: () => addHere("divider", d) } : null,
+    { sep: true },
+    { label: "Add participant", run: () => opAddParticipant() },
+    { label: "Fit to screen", kbd: "0", run: () => fit() }
+  ];
+}
+function menuForHeader(x) {
+  const n = FLOW.participants.length, k = Math.max(0, Math.min(n, Math.round((x - G) / LANE)));
+  return [
+    { head: "Participants" },
+    { label: k < n ? `Add participant here` : "Add participant at the end", run: () => opAddParticipant(k) },
+    { label: "Fit to screen", kbd: "0", run: () => fit() }
+  ];
+}
+function openMenuAt(target, clientX, clientY) {
+  const r = svg.getBoundingClientRect(), s = view.s, hh = HEAD_H * s;
+  const inHeader = clientY - r.top < hh;
+  const el = target && target.closest ? target : null;
+  const msgEl = el && el.closest("#bodyG [data-msg]"), pEl = el && el.closest("#headG [data-p]"), secEl = el && el.closest("[data-edit^='section:']");
+  const grpEl = el && el.closest("[data-edit^='group:']");
+  let items;
+  if (msgEl && byId[msgEl.dataset.msg]) { const m = byId[msgEl.dataset.msg]; if (state.sel !== m.id) { state.sel = m.id; state.focus = null; render(); } items = menuForItem(m); }
+  else if (pEl && pById[pEl.dataset.p]) { const p = pById[pEl.dataset.p]; if (state.focus !== p.id || state.sel) { state.focus = p.id; state.sel = null; render(); } items = menuForParticipant(p); }
+  else if (secEl) { const key = secEl.dataset.edit; items = [{ head: "Section" }, { label: "Rename section", run: () => startInline(key) }, { sep: true }, ...menuForBlank(toDiag({ clientX, clientY })).slice(1)]; }
+  else if (grpEl) { const key = grpEl.dataset.edit; items = [{ head: "Group" }, { label: "Rename group", run: () => startInline(key) }]; }
+  else if (inHeader) items = menuForHeader((clientX - r.left - view.x) / s);
+  else items = menuForBlank(toDiag({ clientX, clientY }));
+  showMenu(items, clientX, clientY);
+}
+svg.addEventListener("contextmenu", e => {
+  if (state.mode !== "edit" || commentMode) return;          // View mode keeps the browser's own menu
+  e.preventDefault();
+  if (inlineEd) finishInline(true);
+  openMenuAt(e.target, e.clientX, e.clientY);
+});
+function openMenuForSelection() {
+  const r = svg.getBoundingClientRect(), s = view.s, hh = HEAD_H * s;
+  if (state.sel && byId[state.sel] && byId[state.sel]._y != null) {
+    const m = byId[state.sel], cx = isMsg(m) ? (cxOf(m.from) + cxOf(m.to)) / 2 : m.kind === "divider" ? 120 : cxOf(m.at);
+    showMenu(menuForItem(m), r.left + view.x + cx * s, r.top + view.y + hh + m._y * s);
+  } else if (state.focus && pById[state.focus]) {
+    showMenu(menuForParticipant(pById[state.focus]), r.left + view.x + cxOf(state.focus) * s, r.top + hh);
+  }
+}
+document.addEventListener("pointerdown", e => { const el = cmenu(); if (el && !el.hidden && !el.contains(e.target)) hideMenu(false); }, true);
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#cmenu [data-cm]"); if (b) { e.stopPropagation(); runMenuItem(+b.dataset.cm); } }, true);
+document.addEventListener("keydown", e => {
+  const el = cmenu(); if (!el || el.hidden) return;
+  const items = [...el.querySelectorAll(".cm-item:not([disabled])")], i = items.indexOf(document.activeElement);
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hideMenu(true); }
+  else if (e.key === "ArrowDown") { e.preventDefault(); e.stopPropagation(); (items[(i + 1) % items.length] || items[0]).focus(); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); (items[(i - 1 + items.length) % items.length] || items[0]).focus(); }
+  else if (e.key === "Home" || e.key === "End") { e.preventDefault(); e.stopPropagation(); (e.key === "Home" ? items[0] : items[items.length - 1]).focus(); }
+  else if (e.key === "Tab") { e.preventDefault(); hideMenu(true); }
+  else if (e.key !== "Enter" && e.key !== " ") e.stopPropagation();
+}, true);
+svg.addEventListener("wheel", () => hideMenu(false), { passive: true });
 
 /* ================= Comments (threads are drawn by the viewer; the page anchors them to steps) ================= */
 const COMMENT_ICON = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg>`;

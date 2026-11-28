@@ -319,6 +319,61 @@ async function catalogTests() {
   key(d.getElementById("api-search"), "Enter"); await tick();
   const nid = E("state.sel");
   ok(E(`byId["${nid}"].title`) === "Create a refund" && E(`byId["${nid}"].path`) === "/v1/refunds" && E(`pairOf(byId["${nid}"]).body.object`) === "refund", "a new step takes the endpoint's title, and its auto-created response the example refund");
+  // right-click menu
+  const ctx = (el, cx, cy) => { const ev = new w.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: 2 }); el.dispatchEvent(ev); return ev.defaultPrevented; };
+  const menu = () => d.getElementById("cmenu");
+  const ESC = () => d.getElementById("inline").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  const menuItem = re => [...menu().querySelectorAll(".cm-item")].find(b => re.test(b.textContent.trim()));
+  E("FLOW = normalizeFlow(buildFullExample()); state.sel = null; state.focus = null; state.choice = {}; commit(); render()");
+  { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m2._y"));
+    ok(ctx(d.querySelector('#bodyG [data-msg="m2"] .hit'), x, y) && !menu().hidden, "right-click a step opens its menu (and suppresses the browser's)");
+    ok(E("state.sel") === "m2" && /Step 3/.test(menu().textContent) && menuItem(/^Delete/) && menuItem(/^Swap direction/) && menuItem(/^Add step below/), "the menu selects the step and lists its actions");
+    ok(menuItem(/Sync request/).classList.contains("on"), "the current type is ticked");
+    click(menuItem(/^Async/)); await tick();
+    ok(E("byId.m2.kind") === "async" && menu().hidden, "choosing an item runs it and closes the menu");
+    click(d.getElementById("undoBtn")); }
+  { const [x, y] = toClient(E('cxOf("scheme")'), 50, false);
+    ctx(d.querySelector('#headG [data-p="scheme"] rect'), x, y);
+    ok(E("state.focus") === "scheme" && menuItem(/^Delete participant/) && menuItem(/^Move right/).disabled, "right-click a participant: its actions, with impossible ones disabled");
+    click(menuItem(/^Add participant to the right/)); await tick();
+    const np = E("state.focus");
+    ok(E("FLOW.participants.length") === 6 && E("FLOW.participants[5].id") === np && !d.getElementById("inline").hidden, "add a participant next to it, name opens for typing");
+    ESC(); click(d.getElementById("undoBtn")); }
+  { // blank space between steps 3 (m2) and 4 (m3), between Customer and Merchant frontend
+    const yy = (E("byId.m2._top") + E("byId.m2._h") + E("byId.m3._top")) / 2 + 0.5, x0 = E('(cxOf("customer")*0.6+cxOf("frontend")*0.4)');
+    const [x, y] = toClient(x0, E("byId.m3._top") + 1);
+    ctx(d.getElementById("view"), x, y);
+    ok(!menu().hidden && /Add here/.test(menu().textContent) && menuItem(/Customer → Merchant frontend/), "right-click blank space offers to add a step between the nearest lifelines");
+    const before = E("FLOW.messages.map(m => m.id).join()");
+    click(menuItem(/^Step:/)); await tick();
+    const nid = E("state.sel"), ids = E("FLOW.messages.map(m => m.id)");
+    ok(E(`byId["${nid}"].from`) === "customer" && E(`byId["${nid}"].to`) === "frontend" && ids.indexOf(nid) === ids.indexOf("m2") + 1, "the step lands where you clicked, with its response");
+    ok(E(`pairOf(byId["${nid}"])`) && E(`byId["${nid}"].section`) === "Checkout", "it joins that spot's section and gets its auto-created response");
+    ESC(); click(d.getElementById("undoBtn"));
+    ok(E("FLOW.messages.map(m => m.id).join()") === before, "undo removes it"); }
+  { const [x, y] = toClient(E('cxOf("stripe")'), E("byId.m3._top") + 1);
+    ctx(d.getElementById("view"), x, y);
+    click(menuItem(/^End on Stripe/)); await tick();
+    const nid = E("state.sel");
+    ok(E(`byId["${nid}"].kind`) === "end" && E(`byId["${nid}"].at`) === "stripe", "add an End on the nearest lifeline");
+    ESC(); click(d.getElementById("undoBtn")); }
+  { const [x, y] = toClient(E('cxOf("frontend")'), 70, false);
+    ctx(d.getElementById("hbg"), x, 40);
+    ok(menuItem(/^Add participant here/), "right-click the header offers to add a participant there"); 
+    d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    ok(menu().hidden, "Escape closes the menu"); }
+  { click(d.querySelector('#bodyG [data-msg="m1"] .hit'));
+    d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }));
+    ok(!menu().hidden && /Step 2/.test(menu().textContent) && d.activeElement && d.activeElement.classList.contains("cm-item"), "Shift+F10 opens the menu on the selection, focus on the first item");
+    d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    ok(d.activeElement && d.activeElement.classList.contains("cm-item"), "arrow keys move through the items");
+    d.dispatchEvent(new w.MouseEvent("pointerdown", { bubbles: true }));
+    ok(menu().hidden, "clicking elsewhere closes it"); }
+  click(d.getElementById("modeView"));
+  { const [x, y] = toClient(E('cxOf("stripe")'), E("byId.m3._y"));
+    ok(!ctx(d.querySelector('#bodyG [data-msg="m3"] .hit'), x, y) && menu().hidden, "View mode leaves the browser's own right-click menu alone"); }
+  click(d.getElementById("modeEdit"));
+
   // every vendor catalog loads and searches
   for (const [v, q] of [["anthropic", "message"], ["openai", "chat"], ["twilio", "message"], ["alpaca", "order"], ["cybersource", "payment"], ["elevenlabs", "voice"]]) {
     E(`loadVendor("${v}")`); await tick(80);

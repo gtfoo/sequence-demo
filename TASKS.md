@@ -5,10 +5,11 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
 
 ## Open
 
-- [ ] **Go live.** Waiting on the droplet agent's allocation (host, static
-      shape, directory, deploy key). The owner sets `DROPLET_HOST`,
-      `DROPLET_PORT` and `DROPLET_KNOWN_HOSTS` as Actions secrets.
-      from: letter to the droplet agent, 2026-11-28 (`MAIL-ARCHIVE.md`)
+- [ ] **Go live.** Waiting on the droplet agent: allocation (host, static
+      shape, directory, deploy key) and, at the owner's request, the three
+      address secrets (`DROPLET_HOST`, `DROPLET_PORT`, `DROPLET_KNOWN_HOSTS`)
+      and the first `gh workflow run deploy`. Done when that run is green.
+      from: two letters to the droplet agent, 2026-11-28 (`MAIL-ARCHIVE.md`)
 - [ ] **Workspaces, access and sharing**, so a team can edit one flow. The
       owner deferred this on 2026-11-28; edits are per-browser until then.
       from: owner, in the build session, 2026-11-28

@@ -101,9 +101,17 @@ served bytes with the build.
 | | |
 |---|---|
 | host | `sequence-demo.gtfoo.com`, live since 2026-11-28 |
-| port | none, static |
-| dev block | 3990-99 (any local server goes here) |
-| code | `/home/deploy/sequence-demo/out`, Caddy `file_server` |
+| page | `/home/deploy/sequence-demo/out`, Caddy `file_server` |
+| API | port **3007**, loopback only; unit `sequence-demo` (`MemoryMax=160M`, heap flags `--max-old-space-size=64 --max-semi-space-size=1`: 193 MB peak without, 113 MB with, 48 crashed) |
+| API code | `/home/deploy/sequence-demo/current` → `releases/<stamp>-<sha>`, shipped by `scripts/deploy-server.sh` |
+| data | `/home/deploy/sequence-demo-data` (mode 700): `sequence-demo.db`, `env` (AUTH_SECRET, the shared Resend key) |
+| dev block | 3990-99 (any local server goes here; `npm run dev:api` with `PORT=3991`) |
+
+- **The API is the ninth Node process and should be the last on this 1 GB box**
+  (droplet agent, 2026-11-28). Do not add a second process; measure before
+  raising memory use.
+- Caddy sends `/api/*`, `/d/*`, `/gallery` and `/signin*` to 3007 once health
+  answers there; everything else stays static.
 
 - **Caddy sends `Cache-Control: no-cache` on everything** (revalidate with the
   ETag, so one 304), because there are no content-hashed asset paths. **If you

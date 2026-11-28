@@ -85,6 +85,29 @@ jobs:
           rsync -az --delete -e ssh out/ "droplet:$APP_DIR/out/"
           echo "shipped $(find out -type f | wc -l) file(s) to $APP_DIR/out/"
 
+      # The API (server/): built here with production dependencies only, so the
+      # better-sqlite3 binary matches the box (x86_64, Node 22.23.2), then
+      # unpacked into a new release on the box, checked there, and flipped.
+      - name: Build the API release
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          rm -rf release && mkdir release
+          cp -r server package.json package-lock.json release/
+          (cd release && npm ci --omit=dev --no-audit --no-fund)
+          (cd release && node -e "new (require('better-sqlite3'))(':memory:').close(); console.log('binding ok on runner')")
+          tar -czf release.tgz -C release .
+          ls -la release.tgz
+
+      - name: Ship and flip the API
+        if: steps.cfg.outputs.ready == 'true'
+        timeout-minutes: 15
+        env:
+          APP_DIR: ${{ secrets.DROPLET_APP_DIR }}
+        run: |
+          ssh droplet "mkdir -p '$APP_DIR/incoming'"
+          scp release.tgz scripts/deploy-server.sh "droplet:$APP_DIR/incoming/"
+          ssh droplet "APP_DIR='$APP_DIR' bash '$APP_DIR/incoming/deploy-server.sh' '${{ github.sha }}'"
+
       - name: Verify over real DNS
         if: steps.cfg.outputs.ready == 'true'
         run: |

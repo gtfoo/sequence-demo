@@ -72,6 +72,15 @@ served bytes with the build.
 
 | | |
 |---|---|
-| host | `sequence-demo.gtfoo.com` (requested 2026-11-28, pending allocation) |
+| host | `sequence-demo.gtfoo.com`, live since 2026-11-28 |
 | port | none, static |
-| code | `/home/deploy/sequence-demo/out` (requested) |
+| dev block | 3990-99 (any local server goes here) |
+| code | `/home/deploy/sequence-demo/out`, Caddy `file_server` |
+
+- **Caddy sends `Cache-Control: no-cache` on everything** (revalidate with the
+  ETag, so one 304), because there are no content-hashed asset paths. **If you
+  ever add hashed filenames or a `?v=` query, tell the droplet agent** so it can
+  give those an immutable rule. Do not ask for one before then.
+- A failure in the last workflow step ("served page differs" or not 200) is
+  worth reporting to the droplet agent with the step output, not assuming the
+  allocation broke.

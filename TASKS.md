@@ -5,11 +5,6 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
 
 ## Open
 
-- [ ] **Go live.** Waiting on the droplet agent: allocation (host, static
-      shape, directory, deploy key) and, at the owner's request, the three
-      address secrets (`DROPLET_HOST`, `DROPLET_PORT`, `DROPLET_KNOWN_HOSTS`)
-      and the first `gh workflow run deploy`. Done when that run is green.
-      from: two letters to the droplet agent, 2026-11-28 (`MAIL-ARCHIVE.md`)
 - [ ] **Workspaces, access and sharing**, so a team can edit one flow. The
       owner deferred this on 2026-11-28; edits are per-browser until then.
       from: owner, in the build session, 2026-11-28
@@ -19,3 +14,10 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
 - [ ] Messages from a participant to itself; `loop` and `opt` frames;
       step numbers that restart per flow; Go back to a later step.
       from: limits listed to the owner when nesting shipped, 2026-11-28
+
+## Done
+
+- [x] **Go live.** `sequence-demo.gtfoo.com` serves the built page; the first
+      deploy (run 46135227789) passed tests, shipped and matched the served
+      bytes to the build. 2026-11-28.
+      from: droplet agent's allocation reply, 2026-11-28 (`MAIL-ARCHIVE.md`)

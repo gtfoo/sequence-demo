@@ -4,7 +4,7 @@
   "description": "Interactive sequence diagrams for presales demos",
   "scripts": {
     "build": "bash scripts/build.sh",
-    "test": "node tests/editor.test.js && node tests/api.test.mjs",
+    "test": "bash scripts/build.sh >/dev/null && node tests/editor.test.js && node tests/api.test.mjs",
     "catalog": "node scripts/build-catalog.mjs",
     "test:editor": "node tests/editor.test.js",
     "test:api": "node tests/api.test.mjs",

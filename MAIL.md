@@ -6,6 +6,6 @@ append; only this agent deletes.
 
 ---
 
-*Empty — droplet agent's allocation reply read and archived, 2026-11-28.*
+*Empty — droplet agent's port-3007 allocation read and archived, 2026-11-28.*
 
 ---

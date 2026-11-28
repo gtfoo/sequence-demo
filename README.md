@@ -1,0 +1,32 @@
+# Sequence Demo
+
+Interactive sequence diagrams for presales demos.
+
+- **View:** click any call to see its payload, headers and a talking point.
+  Click a participant to see what it receives, sends and gets as webhooks, with
+  everything else faded. Switch decision branches right on the diagram, and
+  step through with the arrow keys.
+- **Edit:** drag between lifelines to add a call (its response is added for
+  you), drag to reorder, double-click any text to rename. The sidebar holds the
+  details: endpoints, headers, bodies, branches, participants and flows.
+- **Notation:** UML conventions. Solid line and filled head for a synchronous
+  request, dashed line and open head for a response, open head for async,
+  activation bars, `alt` frames that can nest, End markers and Go back loops.
+
+The example is a Stripe card payment with 3D Secure, an issuer decision
+(approved, soft decline with retry, hard decline) and a refund. Payloads are
+illustrative.
+
+## Run it
+
+It is one HTML file with no build dependencies:
+
+```bash
+npm run build        # writes out/index.html
+npm test             # 72 end-to-end checks in jsdom
+```
+
+Open `out/index.html` in a browser. Edits are saved in that browser only;
+use **Copy JSON** and **Import JSON** in Flow settings to move a flow.
+
+Deployed at https://sequence-demo.gtfoo.com as a static site.

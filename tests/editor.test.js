@@ -1,0 +1,264 @@
+// End-to-end checks of the viewer and editor in jsdom: boots the real page, drives it with
+// clicks, pointer drags and keys, and asserts on the flow data and the rendered diagram.
+// Usage: node tests/editor.test.js [page.html]   (defaults to src/app.html)
+const { JSDOM } = require("jsdom");
+const fs = require("fs");
+const path = require("path");
+const html = fs.readFileSync(process.argv[2] || path.join(__dirname, "..", "src", "app.html"), "utf8");
+const errors = [];
+const dom = new JSDOM("<!doctype html><html><head></head><body>" + html + "</body></html>", {
+  runScripts: "dangerously", pretendToBeVisual: true, url: "https://example.test/",
+  beforeParse(w) {
+    w.matchMedia = () => ({ matches: false, addEventListener() {} });
+    w.ResizeObserver = class { constructor(cb) { this.cb = cb; } observe() { setTimeout(() => this.cb([]), 0); } };
+    w.Element.prototype.getBoundingClientRect = function () { return { left: 0, top: 0, width: 1000, height: 700, right: 1000, bottom: 700 }; };
+    w.Element.prototype.setPointerCapture = function () {};
+    w.addEventListener("error", e => errors.push(e.message));
+  }
+});
+const w = dom.window, d = w.document, E = s => w.eval(s);
+w.console.error = (...a) => errors.push(a.join(" "));
+let passed = 0, failed = 0;
+const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (c) passed++; else { failed++; process.exitCode = 1; } };
+const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+function ptr(type, el, cx, cy) { const e = new w.MouseEvent(type, { bubbles: true, clientX: cx, clientY: cy, button: 0 }); Object.defineProperty(e, "pointerId", { value: 1 }); el.dispatchEvent(e); if (type === "pointerup") E("suppressClick = false"); }
+const toClient = (dx, dy, body = true) => { const v = E("view"); return [v.x + dx * v.s, (body ? v.y + 100 * v.s : 0) + dy * v.s]; };
+setTimeout(() => {
+  try {
+    ok(E("VIS.filter(isMsg).length") === 36, "boots with 36 visible messages");
+    click(d.getElementById("modeEdit"));
+    ok(E("state.mode") === "edit" && d.querySelector(".lane-hit"), "edit mode shows lane handles");
+    click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+    ok(E("state.sel") === "m2" && /Editing step 3/.test(d.getElementById("side").textContent), "select step opens editor form");
+    ok(!d.getElementById("etool").hidden, "floating toolbar visible");
+    click(d.querySelector('#etool [data-act="kind"][data-v="async"]'));
+    ok(E('byId.m2.kind') === "async", "toolbar changes type");
+    click(d.getElementById("undoBtn"));
+    ok(E('byId.m2.kind') === "request", "undo restores type");
+    // draw a new message from customer to stripe in the add zone
+    const addY = E("LAYOUT.addTop") + 30;
+    const [sx, sy] = toClient(E('cxOf("customer")'), addY), [tx] = toClient(E('cxOf("stripe")'), addY);
+    const lane = d.querySelector('.lane-hit[data-lane="customer"]');
+    const svg = d.getElementById("view");
+    ptr("pointerdown", lane, sx, sy); ptr("pointermove", svg, sx + 30, sy); ptr("pointermove", svg, tx, sy);
+    ok(/Customer → Stripe/.test(d.getElementById("ghostG").innerHTML), "ghost arrow while dragging");
+    ptr("pointerup", svg, tx, sy);
+    const nid = E("state.sel"), nm = E(`byId["${nid}"]`), L = () => E("FLOW.messages.map(m=>m.id)");
+    const last2 = L().slice(-2);
+    ok(nm && nm.from === "customer" && nm.to === "stripe" && last2[0] === nid, "lane drag creates request at end");
+    const rid = last2[1], rr = E(`byId["${rid}"]`);
+    ok(rr.kind === "response" && rr.pair === nid && rr.from === "stripe" && rr.to === "customer", "response auto-created and paired");
+    ok(d.querySelectorAll('#bodyG rect.act').length > 0 && /Ask|New request/.test(d.getElementById("bodyG").innerHTML), "pair drawn");
+    const inl = d.getElementById("inline");
+    ok(!inl.hidden && inl.value === "New request", "inline title editor opens");
+    inl.value = "Ask Stripe directly"; inl.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    ok(E(`byId["${nid}"].title`) === "Ask Stripe directly" && !inl.hidden && inl.value === "Response" && E("state.sel") === rid, "Tab saves and jumps to response title");
+    inl.value = "Here you go"; inl.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    ok(E(`byId["${rid}"].title`) === "Here you go" && inl.hidden, "response title saved");
+    // type change keeps pair in step
+    click(d.querySelector(`#bodyG [data-msg="${nid}"] .hit`));
+    click(d.querySelector('#etool [data-act="kind"][data-v="async"]'));
+    ok(!E(`byId["${rid}"]`) && !E(`FLOW.messages.some(m=>m.pair==="${nid}")`), "switching to async removes response");
+    click(d.querySelector('#etool [data-act="kind"][data-v="request"]'));
+    ok(E(`FLOW.messages.some(m=>m.kind==="response"&&m.pair==="${nid}")`), "switching back to sync adds response");
+    // delete removes both
+    const before = L().length;
+    d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    ok(L().length === before - 2 && /and its response/.test(d.getElementById("toastMsg").textContent), "deleting request deletes its response");
+    click(d.getElementById("toastAct"));
+    ok(L().length === before, "undo restores both");
+    // duplicate copies the pair
+    click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+    const b2 = L().length;
+    d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key: "d", ctrlKey: true, bubbles: true }));
+    const cid = E("state.sel"), ids = L(), ci = ids.indexOf(cid);
+    ok(ids.length === b2 + 2 && ids[ci - 1] === "m3" && E(`byId[FLOW.messages[${ci + 1}].id].pair`) === cid, "duplicate copies request and response after the original pair");
+    click(d.getElementById("undoBtn"));
+    // drag the m2 step: moves m2+m3 together
+    { const [x0, y0] = toClient(18, E("byId.m2._y")), [, y1] = toClient(18, E("byId.e2._y") + 20);
+      const svg2 = d.getElementById("view");
+      ptr("pointerdown", d.querySelector('#bodyG .stepc[data-msg="m2"]'), x0, y0); ptr("pointermove", svg2, x0, y0 + 10);
+      ok(/Move steps 3–4 here/.test(d.getElementById("ghostG").innerHTML), "ghost says the pair moves");
+      ptr("pointermove", svg2, x0, y1); ptr("pointerup", svg2, x0, y1);
+      const o = L(); ok(o.indexOf("m3") === o.indexOf("m2") + 1 && o.indexOf("m2") > o.indexOf("e2"), "request drags with its response");
+      click(d.getElementById("undoBtn")); }
+    // alt-drag moves alone
+    { const [x0, y0] = toClient(18, E("byId.m2._y")), [, y1] = toClient(18, E("byId.e2._y") + 20);
+      const svg2 = d.getElementById("view");
+      const e0 = new w.MouseEvent("pointerdown", { bubbles: true, clientX: x0, clientY: y0, button: 0, altKey: true }); Object.defineProperty(e0, "pointerId", { value: 1 });
+      d.querySelector('#bodyG .stepc[data-msg="m2"]').dispatchEvent(e0);
+      ptr("pointermove", svg2, x0, y0 + 10); ptr("pointermove", svg2, x0, y1); ptr("pointerup", svg2, x0, y1);
+      const o = L(); ok(o.indexOf("m3") < o.indexOf("m2"), "Alt-drag moves the request alone");
+      click(d.getElementById("undoBtn")); }
+    // drag a selected step by its arrow row
+    click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+    { const svg2 = d.getElementById("view"), [x0, y0] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m2._y")), [, y1] = toClient(0, E("byId.e2._y") + 20);
+      ptr("pointerdown", d.querySelector('#bodyG [data-msg="m2"] .hit'), x0, y0); ptr("pointermove", svg2, x0, y0 + 12);
+      ok(/Move steps 3–4 here/.test(d.getElementById("ghostG").innerHTML), "dragging a selected arrow starts a move");
+      ptr("pointermove", svg2, x0, y1); ptr("pointerup", svg2, x0, y1);
+      const o = L(); ok(o.indexOf("m2") > o.indexOf("e2") && o.indexOf("m3") === o.indexOf("m2") + 1, "selected arrow drops at the new position with its response");
+      click(d.getElementById("undoBtn")); }
+    // unselected arrow rows still pan instead of moving
+    { const svg2 = d.getElementById("view"), [x0, y0] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y")), vy = E("view.y");
+      click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+      ptr("pointerdown", d.querySelector('#bodyG [data-msg="m3"] .hit'), x0, y0); ptr("pointermove", svg2, x0, y0 - 40); ptr("pointerup", svg2, x0, y0 - 40);
+      ok(E("FLOW.messages.findIndex(m=>m.id==='m3')") === 4, "dragging an unselected row does not move it"); }
+    // endpoints stay mirrored
+    click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+    click(d.querySelector('#etool [data-act="flip"]'));
+    ok(E("byId.m2.from") === "stripe" && E("byId.m2.to") === "backend" && E("byId.m3.from") === "backend" && E("byId.m3.to") === "stripe", "swap direction flips the response too");
+    click(d.getElementById("undoBtn"));
+    click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+    { const fr = d.getElementById("f-msg-from"); fr.value = "frontend"; fr.dispatchEvent(new w.Event("change", { bubbles: true })); }
+    ok(E("byId.m2.from") === "frontend" && E("byId.m3.to") === "frontend" && E("byId.m3.from") === "stripe", "changing From in the sidebar updates the response");
+    click(d.getElementById("undoBtn"));
+    click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+    { const h = d.querySelector('#bodyG .handle[data-end="to"]'), svg2 = d.getElementById("view");
+      const [hx, hy] = toClient(+h.getAttribute("cx"), +h.getAttribute("cy")), [sx2] = toClient(E('cxOf("scheme")'), 0);
+      ptr("pointerdown", h, hx, hy); ptr("pointermove", svg2, hx + 20, hy); ptr("pointermove", svg2, sx2, hy); ptr("pointerup", svg2, sx2, hy); }
+    ok(E("byId.m2.to") === "scheme" && E("byId.m3.from") === "scheme" && E("byId.m3.to") === "backend", "dragging the arrow end updates the response");
+    click(d.getElementById("undoBtn"));
+    click(d.querySelector('#bodyG [data-msg="m3"] .hit'));
+    click(d.querySelector('#etool [data-act="flip"]'));
+    ok(E("byId.m3.from") === "backend" && E("byId.m2.from") === "stripe", "flipping a response flips its request");
+    click(d.getElementById("undoBtn"));
+    // a request with two branch responses keeps both mirrored
+    click(d.querySelector('#bodyG [data-msg="c5"] .hit'));
+    { const fr = d.getElementById("f-msg-from"); fr.value = "backend"; fr.dispatchEvent(new w.Event("change", { bubbles: true })); }
+    ok(E("byId.s3.to") === "backend" && E("byId.f3.to") === "backend", "both branch responses follow the request");
+    click(d.getElementById("undoBtn"));
+    // setting off
+    E("FLOW.settings.autoResponse = false");
+    { const addY2 = E("LAYOUT.addTop") + 30, [sx3, sy3] = toClient(E('cxOf("frontend")'), addY2), [tx3] = toClient(E('cxOf("backend")'), addY2);
+      const n0 = L().length, svg2 = d.getElementById("view");
+      ptr("pointerdown", d.querySelector('.lane-hit[data-lane="frontend"]'), sx3, sy3); ptr("pointermove", svg2, sx3 + 30, sy3); ptr("pointermove", svg2, tx3, sy3); ptr("pointerup", svg2, tx3, sy3);
+      ok(L().length === n0 + 1 && /no response/.test(d.getElementById("bodyG").innerHTML), "with setting off only the request is added, flagged unpaired");
+      d.getElementById("inline").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      click(d.getElementById("undoBtn")); E("FLOW.settings.autoResponse = true"); }
+    // reorder: drag m1's step circle below m4
+    const m4 = E("byId.m4");
+    const [cx1, cy1] = toClient(18, E("byId.m1._y")), [, cy2] = toClient(18, m4._y + 20);
+    { const e0 = new w.MouseEvent("pointerdown", { bubbles: true, clientX: cx1, clientY: cy1, button: 0, altKey: true }); Object.defineProperty(e0, "pointerId", { value: 1 }); d.querySelector('#bodyG .stepc[data-msg="m1"]').dispatchEvent(e0); } ptr("pointermove", svg, cx1, cy1 + 10); ptr("pointermove", svg, cx1, cy2); ptr("pointerup", svg, cx1, cy2);
+    ok(E("FLOW.messages.findIndex(m=>m.id==='m1')") > E("FLOW.messages.findIndex(m=>m.id==='m4')"), "drag step number reorders");
+    click(d.getElementById("undoBtn"));
+    ok(E("FLOW.messages[2].id") === "m1", "undo reorder");
+    // reconnect end of m2 (backend → stripe) to scheme
+    click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+    const h = d.querySelector('#bodyG .handle[data-end="to"]');
+    const [hx, hy] = toClient(+h.getAttribute("cx"), +h.getAttribute("cy")), [sx2] = toClient(E('cxOf("scheme")'), 0);
+    ptr("pointerdown", h, hx, hy); ptr("pointermove", svg, hx + 20, hy); ptr("pointermove", svg, sx2, hy); ptr("pointerup", svg, sx2, hy);
+    ok(E("byId.m2.to") === "scheme", "drag arrow end reconnects");
+    click(d.getElementById("undoBtn"));
+    // double-click title → inline
+    const tt = () => d.querySelector('#bodyG [data-edit="title:m3"]');
+    click(tt()); click(tt());
+    ok(!d.getElementById("inline").hidden && d.getElementById("inline").value === "PaymentIntent created", "double-click title opens inline");
+    d.getElementById("inline").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    // sidebar fields
+    click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+    const ti = d.getElementById("f-msg-title"); ti.value = "Create a PaymentIntent"; ti.dispatchEvent(new w.Event("input", { bubbles: true })); ti.dispatchEvent(new w.Event("change", { bubbles: true }));
+    ok(E("byId.m2.title") === "Create a PaymentIntent" && /Create a PaymentIntent/.test(d.getElementById("bodyG").innerHTML), "sidebar title edits diagram");
+    const fmt = d.getElementById("f-msg-format"); fmt.value = "json"; fmt.dispatchEvent(new w.Event("change", { bubbles: true }));
+    ok(E("byId.m2.format") === "json" && E("byId.m2.body.amount") === 4999, "format conversion form → json");
+    const bd = d.getElementById("f-msg-body"); bd.value = "{ bad"; bd.dispatchEvent(new w.Event("input", { bubbles: true }));
+    ok(!d.getElementById("bodyErr").hidden, "invalid JSON shows error");
+    bd.value = '{"amount": 100}'; bd.dispatchEvent(new w.Event("input", { bubbles: true })); bd.dispatchEvent(new w.Event("change", { bubbles: true }));
+    ok(E("byId.m2.body.amount") === 100 && d.getElementById("bodyErr").hidden, "valid JSON applies");
+    const br = d.getElementById("f-msg-alt"); br.value = "3ds|failed"; br.dispatchEvent(new w.Event("change", { bubbles: true }));
+    ok(E('byId.m2.alt.o') === "failed" && E('state.choice["3ds"]') === "failed", "branch field moves step into branch");
+    click(d.getElementById("undoBtn"));
+    // participants
+    click(d.querySelector('#headG [data-act="add-participant"]'));
+    const pid = E("state.focus"), inl2 = d.getElementById("inline");
+    ok(pid && !inl2.hidden, "add participant opens inline name");
+    inl2.value = "Fraud engine"; inl2.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    ok(E(`pById["${pid}"].name`) === "Fraud engine", "participant renamed");
+    const pb = d.querySelector(`#headG [data-p="${pid}"]`);
+    const [px] = toClient(E(`cxOf("${pid}")`), 50, false), [px2] = toClient(E('cxOf("frontend")'), 50, false);
+    ptr("pointerdown", pb, px, 50); ptr("pointermove", svg, px - 20, 50); ptr("pointermove", svg, px2, 50); ptr("pointerup", svg, px2, 50);
+    ok(E("FLOW.participants[1].id") === pid, "drag participant box reorders");
+    click(d.querySelector('[data-act="pcolor"][data-v="green"]'));
+    ok(E(`pById["${pid}"].color`) === "green", "colour swatch");
+    d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    ok(!E(`pById["${pid}"]`) && !d.getElementById("toastAct").hidden, "Delete key removes participant with undo toast");
+    click(d.getElementById("toastAct"));
+    ok(!!E(`pById["${pid}"]`), "toast undo restores");
+    // overview edits
+    { const bk = d.querySelector('[data-act="back"]'); if (bk) click(bk); }
+    click(d.querySelector('[data-act="add-decision"]'));
+    ok(E("FLOW.decisions.length") === 3, "add decision");
+    click(d.querySelector('[data-act="copy-json"]'));
+    ok(d.getElementById("importBox").value.includes('"participants"'), "copy JSON falls back to selectable text");
+    click(d.querySelector('[data-act="reset"]')); click(d.querySelector('[data-act="reset"]'));
+    ok(E("FLOW.participants.length") === 5 && E("FLOW.decisions.length") === 2, "two-step reset");
+    ok(w.localStorage.getItem("sequence-demo:flow:v1"), "saved to localStorage");
+    // view mode
+    click(d.getElementById("modeView"));
+    ok(!d.querySelector(".lane-hit") && /Flow overview/.test(d.getElementById("side").textContent), "back to view mode");
+    click(d.querySelector('#bodyG [data-act="choose"][data-v="failed"]'));
+    ok(E("VIS.filter(isMsg).length") === 28, "choose failed branch in view");
+    click(d.querySelector('#headG [data-p="frontend"]'));
+    ok(/Receives/.test(d.getElementById("side").textContent), "participant focus view");
+    // nested decisions, loop-back, end, flows (view mode)
+    const ESC = () => d.getElementById("inline").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    const change = el => el.dispatchEvent(new w.Event("change", { bubbles: true }));
+    E("state.focus = null; render()");
+    click(d.querySelector('#bodyG [data-act="choose"][data-d="3ds"][data-v="authenticated"]'));
+    ok(d.querySelectorAll('#bodyG rect.frame.nested').length === 1, "nested decision frame drawn inside the authenticated branch");
+    click(d.querySelector('#bodyG [data-act="choose"][data-d="auth"][data-v="soft"]'));
+    ok(d.querySelector('#bodyG .goto-h') && /back to step \d+/.test(d.getElementById("bodyG").innerHTML), "soft decline loops back to an earlier step");
+    click(d.querySelector('#bodyG [data-msg="sd7"] .hit'));
+    ok(/Goes back to step/.test(d.getElementById("side").textContent), "go-back sidebar");
+    click(d.querySelector('#side .pairlink'));
+    ok(E("state.sel") === "u2", "jump to the target step");
+    click(d.querySelector('#bodyG [data-act="choose"][data-d="auth"][data-v="hard"]'));
+    ok(d.querySelector('#bodyG [data-msg="hd6"] .end-o'), "hard decline shows an End marker");
+    ok(d.querySelectorAll('#bodyG .divider').length === 2, "two flow dividers");
+    click(d.querySelector('#bodyG [data-msg="dv2"] .div-band'));
+    ok(/Flow 2/.test(d.getElementById("side").textContent) && /Start this flow/.test(d.getElementById("side").textContent), "divider opens a flow summary");
+    E("state.sel = null; render()"); click(d.getElementById("nextBtn"));
+    ok(E("state.sel") === "u1", "stepping skips the divider");
+    ok(/Flows/.test((E("state.sel = null; render()"), d.getElementById("side").textContent)), "overview lists flows");
+    // editing the new items
+    click(d.getElementById("modeEdit"));
+    click(d.querySelector('#bodyG [data-msg="hd3"] .hit'));
+    click(d.querySelector('#etool [data-act="add-menu"]'));
+    ok(/Add below/.test(d.getElementById("etool").textContent), "toolbar add menu");
+    click(d.querySelector('#etool [data-act="add-after"][data-v="end"]'));
+    const eid = E("state.sel");
+    ok(E(`byId["${eid}"].kind`) === "end" && E(`byId["${eid}"].alt.o`) === "hard" && !d.getElementById("inline").hidden, "add End in the same branch, label opens");
+    ESC();
+    click(d.querySelector('#etool [data-act="add-menu"]'));
+    click(d.querySelector('#etool [data-act="add-after"][data-v="goto"]'));
+    const gid = E("state.sel");
+    ok(E(`byId["${gid}"].kind`) === "goto" && E(`!!byId[byId["${gid}"].target]`), "add Go back with a default target");
+    ESC();
+    { const tg = d.getElementById("f-msg-target"); tg.value = "m1"; change(tg); }
+    ok(E(`byId["${gid}"].target`) === "m1" && d.querySelector(`#bodyG [data-msg="${gid}"] .goto-h`), "change go-back target redraws the loop");
+    click(d.querySelector('#bodyG [data-msg="hd3"] .hit'));
+    { const br = d.getElementById("f-msg-alt"); br.value = "__new"; change(br); }
+    const nd = E("byId.hd3.alt.d");
+    ok(E(`decById("${nd}").parent.d`) === "auth" && d.querySelectorAll('#bodyG rect.frame.nested').length === 2, "+ New decision nests inside the current branch");
+    click(d.getElementById("undoBtn"));
+    E("state.sel = null; state.focus = null; render()");
+    click(d.querySelector('[data-act="del-decision"][data-d="auth"]'));
+    ok(E("byId.hd1.alt.d") === "3ds" && E("byId.hd1.alt.o") === "authenticated", "deleting a nested decision moves its steps to the parent branch");
+    click(d.getElementById("undoBtn"));
+    ok(E("byId.hd1.alt.d") === "auth", "undo restores the nested decision");
+    { const ps = d.getElementById("f-dec-parent-auth"); ps.value = ""; change(ps); }
+    ok(!E("decById('auth').parent") && E("FLOW.messages.filter(m=>m.alt&&m.alt.d==='auth').length") > 0, "un-nest a decision from its settings");
+    click(d.getElementById("undoBtn"));
+    click(d.querySelector('#bodyG [data-act="append"][data-v="divider"]'));
+    ok(E("byId[state.sel].kind") === "divider" && E("FLOW.messages[FLOW.messages.length-1].id") === E("state.sel"), "+ New flow appends a divider");
+    ESC();
+    ok(E("(() => { const f = normalizeFlow(JSON.parse(ser())); const dd = f.decisions.find(x => x.id === 'auth'); const g = f.messages.find(x => x.id === 'sd7'); return dd.parent.d === '3ds' && g.target === 'u2'; })()"), "nesting and go-back targets survive save and load");
+    click(d.getElementById("modeView"));
+    // reload from storage
+    const s = w.localStorage.getItem("sequence-demo:flow:v1"); const f = JSON.parse(s);
+    ok(E("normalizeFlow(JSON.parse(localStorage.getItem('sequence-demo:flow:v1'))).messages.length") === f.messages.length, "stored flow re-normalizes");
+  } catch (e) { errors.push("TEST " + e.stack); }
+  console.log(errors.length ? "ERRORS:\n" + errors.join("\n") : "no runtime errors");
+  if (errors.length) process.exitCode = 1;
+  console.log(`${passed} passed, ${failed} failed`);
+  process.exit();
+}, 50);

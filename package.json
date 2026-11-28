@@ -1,0 +1,12 @@
+{
+  "name": "sequence-demo",
+  "private": true,
+  "description": "Interactive sequence diagrams for presales demos",
+  "scripts": {
+    "build": "bash scripts/build.sh",
+    "test": "node tests/editor.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}

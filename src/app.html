@@ -1,0 +1,2527 @@
+<title>Sequence Demo</title>
+<meta name="description" content="Interactive sequence diagrams for presales demos: click a call to see its payload, focus a participant to see what it sends and receives.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: full-height tool. Pan/zoom diagram viewport on the left (header pinned to the top of the viewport), inspector / editor sidebar on the right. */
+:root {
+  --bg: #f4f6f8;
+  --panel: #ffffff;
+  --fg: #141820;
+  --fg-2: #3a404c;
+  --muted: #5d6573;
+  --faint: #969eab;
+  --line: #e1e5ea;
+  --line-2: #cbd1d9;
+  --sel: #e6eaf0;
+  --ink: #141820;
+  --on-ink: #ffffff;
+  --on-pc: #ffffff;
+  --hook: #a35a00;
+  --hook-soft: #fbeedd;
+  --danger: #b42318;
+  --code-bg: #f1f3f6;
+  --s-key: #0d5c8a;
+  --s-str: #2e7531;
+  --s-num: #a24d14;
+  --s-lit: #8a3cad;
+  --c-slate: #56657a;
+  --c-blue: #2459c4;
+  --c-teal: #0a7a6e;
+  --c-violet: #6247cf;
+  --c-pink: #c0306a;
+  --c-amber: #a35a00;
+  --c-green: #3d7a1f;
+  --c-red: #c23b2e;
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1014; --panel: #15181e; --fg: #e8eaef; --fg-2: #c2c7d1; --muted: #9aa2b0; --faint: #5f6775;
+    --line: #242931; --line-2: #343a45; --sel: #1f242d; --ink: #e8eaef; --on-ink: #0e1014; --on-pc: #0e1014;
+    --hook: #f0a04a; --hook-soft: #3a2812; --danger: #ff7b6b; --code-bg: #101318;
+    --s-key: #7fc3ef; --s-str: #9dd690; --s-num: #f1af78; --s-lit: #d59df0;
+    --c-slate: #a3b2c7; --c-blue: #75a7ff; --c-teal: #3fc7b6; --c-violet: #a895ff; --c-pink: #f27aa8; --c-amber: #f0a04a; --c-green: #8fd16a; --c-red: #ff7b6b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1014; --panel: #15181e; --fg: #e8eaef; --fg-2: #c2c7d1; --muted: #9aa2b0; --faint: #5f6775;
+  --line: #242931; --line-2: #343a45; --sel: #1f242d; --ink: #e8eaef; --on-ink: #0e1014; --on-pc: #0e1014;
+  --hook: #f0a04a; --hook-soft: #3a2812; --danger: #ff7b6b; --code-bg: #101318;
+  --s-key: #7fc3ef; --s-str: #9dd690; --s-num: #f1af78; --s-lit: #d59df0;
+  --c-slate: #a3b2c7; --c-blue: #75a7ff; --c-teal: #3fc7b6; --c-violet: #a895ff; --c-pink: #f27aa8; --c-amber: #f0a04a; --c-green: #8fd16a; --c-red: #ff7b6b;
+  color-scheme: dark;
+}
+
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; line-height: 1.45; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.app { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+
+/* Top bar */
+.top {
+  display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-mark { width: 26px; height: 26px; border-radius: 6px; background: var(--ink); display: grid; place-items: center; flex: none; }
+.brand-mark svg { display: block; }
+.brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+.brand-sep { color: var(--faint); }
+.brand h1 { font-weight: 500 !important; color: var(--fg-2); font-size: 15px; font-weight: 600; margin: 0; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34ch; }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; font-size: 12.5px; background: var(--panel); }
+.seg > * { padding: 4px 10px; background: none; border: 0; white-space: nowrap; }
+.seg > button { cursor: pointer; }
+.seg > * + * { border-left: 1px solid var(--line-2); }
+.seg .on { background: var(--ink); color: var(--on-ink); font-weight: 500; }
+.edit-tools { display: inline-flex; align-items: center; gap: 6px; }
+.saved { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.saved.warn { color: var(--danger); }
+.spacer { flex: 1; }
+.focus-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--pc) 14%, var(--panel)); color: var(--pc); font-size: 12.5px; font-weight: 600; border: 0; cursor: pointer;
+}
+.focus-chip .x { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--pc); color: var(--on-pc); font-size: 11px; line-height: 1; }
+.stepper { display: flex; align-items: center; gap: 6px; }
+.stepper .count { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12.5px; min-width: 70px; text-align: center; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 10px;
+  border-radius: 7px; border: 1px solid var(--line-2); background: var(--panel); cursor: pointer; font-size: 12.5px;
+}
+.btn:hover { border-color: var(--fg-2); }
+.btn[disabled] { opacity: .45; cursor: default; }
+.btn-primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.btn.danger { color: var(--danger); }
+.btn.danger:hover { border-color: var(--danger); }
+.icon-btn { width: 30px; padding: 0; }
+.icon-btn svg { display: block; }
+
+/* Main */
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; min-height: 0; }
+#canvas { position: relative; min-height: 0; overflow: hidden; }
+.is-edit #canvas { background-image: radial-gradient(color-mix(in srgb, var(--line-2) 80%, transparent) 1px, transparent 1.2px); background-size: 18px 18px; }
+#view { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+#view.grabbing { cursor: grabbing; }
+.zoombar {
+  position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); bottom: 12px; display: flex; align-items: center; gap: 4px;
+  background: var(--panel); border: 1px solid var(--line-2); border-radius: 9px; padding: 3px; box-shadow: 0 2px 10px rgb(0 0 0 / .08);
+}
+.zoombar button { height: 28px; min-width: 28px; padding: 0 8px; border: 0; background: none; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.zoombar button:hover { background: var(--sel); }
+.zoombar .pct { font: 500 11.5px var(--mono); font-variant-numeric: tabular-nums; min-width: 50px; color: var(--fg-2); }
+.hint { position: absolute; right: 12px; bottom: 16px; font-size: 11.5px; color: var(--faint); pointer-events: none; max-width: 60%; text-align: right; }
+
+/* Floating edit toolbar and inline text editor */
+.etool {
+  position: absolute; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 3px;
+  background: var(--panel); border: 1px solid var(--line-2); border-radius: 9px; box-shadow: 0 4px 16px rgb(0 0 0 / .12);
+}
+.etool .seg.mini { font-size: 11.5px; border-radius: 6px; }
+.etool .seg.mini > * { padding: 3px 8px; }
+.etool .sep { width: 1px; height: 18px; background: var(--line-2); margin: 0 3px; }
+.etool .tb { width: 28px; height: 26px; display: grid; place-items: center; border: 0; background: none; border-radius: 6px; cursor: pointer; color: var(--fg-2); }
+.etool .tb:hover { background: var(--sel); color: var(--fg); }
+.etool .tb.danger:hover { color: var(--danger); }
+.etool .tb-txt { height: 26px; padding: 0 8px; border: 0; background: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; color: var(--fg-2); white-space: nowrap; }
+.etool .tb-txt:hover { background: var(--sel); }
+.etool svg { display: block; }
+.inline {
+  position: absolute; z-index: 6; box-sizing: border-box; padding: 0 6px; border: 2px solid var(--ink); border-radius: 5px;
+  background: var(--panel); color: var(--fg); font-family: var(--sans); font-weight: 500; outline: none; box-shadow: 0 2px 10px rgb(0 0 0 / .12);
+}
+
+/* SVG styling */
+.hbg { fill: var(--bg); }
+.hline { stroke: var(--line); }
+.grp { fill: color-mix(in srgb, var(--fg) 3%, var(--bg)); stroke: var(--line-2); stroke-dasharray: 4 3; }
+.grp-t { font: 600 10px var(--sans); fill: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+.pbox { cursor: pointer; }
+.is-edit .pbox { cursor: grab; }
+.pbox rect { fill: color-mix(in srgb, var(--pc) 9%, var(--panel)); stroke: color-mix(in srgb, var(--pc) 50%, var(--panel)); stroke-width: 1.25; transition: fill .15s; }
+.pbox:hover rect { stroke: var(--pc); }
+.pbox .pn { font: 600 13px var(--sans); fill: color-mix(in srgb, var(--pc) 80%, var(--fg)); }
+.pbox .ps { font: 400 11px var(--sans); fill: var(--muted); }
+.pbox.is-focus rect { fill: color-mix(in srgb, var(--pc) 22%, var(--panel)); stroke: var(--pc); stroke-width: 2; }
+.pbox.is-dim { opacity: .4; }
+.padd { cursor: pointer; }
+.padd rect { fill: none; stroke: var(--line-2); stroke-dasharray: 5 4; stroke-width: 1.25; }
+.padd:hover rect { stroke: var(--fg-2); fill: var(--panel); }
+.padd text { font: 600 12.5px var(--sans); fill: var(--muted); }
+.ed { cursor: text; }
+.is-edit [data-edit]:hover { text-decoration: underline dotted; }
+.lifeline { stroke: color-mix(in srgb, var(--pc) 45%, var(--bg)); stroke-width: 1; stroke-dasharray: 3 4; pointer-events: none; }
+.lifeline.is-focus { stroke: var(--pc); stroke-width: 1.75; stroke-dasharray: none; }
+.lane-hit { fill: transparent; cursor: crosshair; }
+.lane-hit:hover { fill: color-mix(in srgb, var(--pc) 14%, transparent); }
+.sec-line { stroke: var(--line); stroke-width: 1; }
+.sec-label { font: 600 10.5px var(--sans); fill: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+.sec-bg { fill: var(--bg); }
+.band { fill: transparent; }
+.band.is-sel { fill: var(--sel); }
+.addzone { fill: color-mix(in srgb, var(--panel) 60%, transparent); stroke: var(--line-2); stroke-dasharray: 6 5; pointer-events: none; }
+.addzone-t { font: 500 12.5px var(--sans); fill: var(--muted); pointer-events: none; }
+
+.act { fill: color-mix(in srgb, var(--pc) 14%, var(--panel)); stroke: var(--pc); stroke-width: 1; pointer-events: none; transition: fill .15s, opacity .18s; }
+.act.is-on { fill: var(--pc); }
+.act.is-dim { opacity: .15; }
+
+.frame { fill: none; stroke: var(--fg-2); stroke-width: 1.1; pointer-events: none; }
+.frame-tab { fill: var(--panel); stroke: var(--fg-2); stroke-width: 1.1; }
+.frame-kw { font: 700 11px var(--mono); fill: var(--fg); }
+.guard { font: 600 12px var(--sans); fill: var(--fg); }
+.else-line { stroke: var(--fg-2); stroke-width: 1.1; stroke-dasharray: 6 4; }
+.else-txt { font: 500 12px var(--sans); fill: var(--muted); }
+.switch { cursor: pointer; }
+.switch .sw-bg { fill: var(--panel); stroke: var(--line-2); }
+.switch:hover .sw-bg { stroke: var(--fg-2); }
+.switch .sw-t { font: 600 11px var(--sans); fill: var(--fg-2); }
+.dec-diamond { fill: var(--panel); stroke: var(--fg-2); stroke-width: 1.25; }
+.dec-q { font: 600 12px var(--sans); fill: var(--fg); }
+.dec-opt { cursor: pointer; }
+.dec-bg { fill: var(--panel); stroke: var(--line-2); stroke-width: 1; }
+.dec-opt:hover .dec-bg { stroke: var(--fg-2); }
+.dec-mark { fill: none; stroke: var(--muted); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.dec-t { font: 600 11.5px var(--sans); fill: var(--fg-2); }
+.dec-ok.on .dec-bg { fill: var(--c-teal); stroke: var(--c-teal); }
+.dec-bad.on .dec-bg { fill: var(--c-pink); stroke: var(--c-pink); }
+.dec-neutral.on .dec-bg { fill: var(--c-slate); stroke: var(--c-slate); }
+.dec-opt.on .dec-mark { stroke: var(--on-pc); }
+.dec-opt.on .dec-t { fill: var(--on-pc); }
+
+.msg { cursor: pointer; transition: opacity .18s; }
+.msg .hit { fill: transparent; }
+.msg.is-dim { opacity: .12; }
+.a-line { stroke: var(--pc); stroke-width: 1.5; fill: none; }
+.a-line.dash { stroke-dasharray: 6 4; }
+.a-head.fill { fill: var(--pc); }
+.a-head.open { fill: none; stroke: var(--pc); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.t-title { font: 500 12.5px var(--sans); fill: var(--fg); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.t-ep { font: 400 10.5px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.t-ep .tag { font-weight: 600; fill: var(--hook); }
+.t-ep .tag-async { font-weight: 600; fill: var(--fg-2); }
+.t-ep .tag-ui { font-weight: 600; fill: var(--c-slate); }
+.t-ep .tag-warn { fill: var(--danger); font-style: italic; }
+.stepc { fill: var(--panel); stroke: var(--pc); stroke-width: 1.25; }
+.stepc.grab { cursor: ns-resize; }
+.msg.is-drag, .msg.is-drag .ed { cursor: grab; }
+#view.grabbing .msg.is-drag { cursor: grabbing; }
+.stepn { font: 600 10.5px var(--mono); fill: var(--pc); pointer-events: none; }
+.msg:hover .t-title { text-decoration: underline; text-decoration-color: var(--pc); }
+.msg.is-sel .a-line, .msg.is-pair .a-line { stroke-width: 2.75; }
+.msg.is-sel .a-head.open, .msg.is-pair .a-head.open { stroke-width: 2.25; }
+.msg.is-sel .t-title, .msg.is-pair .t-title { font-weight: 650; stroke: var(--sel); }
+.msg.is-sel .t-ep, .msg.is-pair .t-ep { stroke: var(--sel); }
+.msg.is-sel .stepc { fill: var(--pc); }
+.msg.is-sel .stepn { fill: var(--on-pc); }
+.msg.is-pair .stepc { fill: color-mix(in srgb, var(--pc) 22%, var(--panel)); }
+.handle { fill: var(--panel); stroke: var(--pc); stroke-width: 2.25; cursor: grab; }
+.handle:hover { fill: var(--pc); }
+.ins-line { stroke: var(--ink); stroke-width: 2; }
+.ins-dot { fill: var(--ink); }
+.ghost-a { stroke: var(--pc); stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
+.ghost-h { fill: var(--pc); }
+.ghost-target { stroke: var(--pc); stroke-width: 3; opacity: .55; }
+.ghost-t { font: 600 11.5px var(--sans); fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.ghost-box { fill: color-mix(in srgb, var(--pc) 18%, var(--panel)); stroke: var(--pc); stroke-width: 1.5; stroke-dasharray: 5 3; opacity: .9; }
+
+body.commenting #view, body.commenting #view .msg, body.commenting #view .pbox { cursor: crosshair; }
+body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transparent); }
+
+.div-band { fill: color-mix(in srgb, var(--ink) 6%, var(--bg)); stroke: var(--line-2); }
+.divider { cursor: pointer; }
+.divider.is-sel .div-band { stroke: var(--ink); stroke-width: 1.5; }
+.div-k { font: 600 10.5px var(--sans); fill: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+.div-t { font: 650 16px var(--sans); fill: var(--fg); letter-spacing: -0.01em; }
+.div-n { font: 400 12px var(--sans); fill: var(--muted); }
+.end-o { fill: var(--panel); stroke: var(--pc); stroke-width: 2; }
+.end-i { fill: var(--pc); }
+.end-t, .goto-t { font: 600 12.5px var(--sans); fill: var(--fg); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.end-k { fill: var(--pc); font: 700 10.5px var(--mono); }
+.goto-p { fill: none; stroke: var(--pc); stroke-width: 1.75; stroke-dasharray: 2 4; stroke-linecap: round; stroke-linejoin: round; }
+.goto-h { fill: var(--pc); }
+.goto-o { fill: var(--panel); stroke: var(--pc); stroke-width: 2; }
+.goto-s { font: 400 10.5px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.item.is-sel .goto-p { stroke-width: 2.75; stroke-dasharray: 3 4; }
+.item.is-sel .end-o { stroke-width: 3; }
+.item.is-sel .end-t, .item.is-sel .goto-t, .item.is-sel .goto-s { stroke: var(--sel); }
+.item:hover .end-t, .item:hover .goto-t { text-decoration: underline; text-decoration-color: var(--pc); }
+.b-end { background: color-mix(in srgb, var(--pc, var(--fg-2)) 14%, var(--panel)); color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.b-goto { background: transparent; color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.b-divider { background: var(--code-bg); color: var(--fg-2); }
+.etool .tb.on { background: var(--sel); color: var(--fg); }
+.addmenu { display: inline-flex; align-items: center; gap: 2px; font-size: 11.5px; color: var(--muted); padding-left: 4px; white-space: nowrap; }
+.tb-label { font-size: 12px; font-weight: 600; color: var(--fg-2); padding: 0 6px; white-space: nowrap; }
+
+/* Sidebar */
+.side { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; min-height: 0; }
+.side-inner {
+  padding-block: 20px 32px;
+  padding-left: 22px;
+  padding-right: max(22px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px;
+}
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.side h2 { font-size: 19px; line-height: 1.25; font-weight: 600; letter-spacing: -0.015em; margin: 4px 0 0; text-wrap: balance; overflow-wrap: anywhere; }
+.side p { margin: 0; color: var(--fg-2); max-width: 62ch; }
+.side h3 { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+.side h3 .n { font-variant-numeric: tabular-nums; color: var(--faint); font-weight: 500; letter-spacing: 0; }
+.back { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.back:hover { color: var(--fg); }
+.muted { color: var(--muted) !important; font-size: 12.5px; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 10px; }
+.stats div { padding: 10px 12px; }
+.stats div + div { border-left: 1px solid var(--line); }
+.stats b { display: block; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stats span { font-size: 12px; color: var(--muted); }
+
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--pc); flex: none; display: inline-block; }
+.plist { display: flex; flex-direction: column; gap: 8px; }
+.pcard {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center; text-align: left;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: none; cursor: pointer; width: 100%;
+}
+.pcard:hover { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 6%, var(--panel)); }
+.pcard .dot { grid-row: 1 / span 2; }
+.pcard b { font-weight: 600; font-size: 13.5px; }
+.pcard .r { font-size: 12px; color: var(--muted); grid-column: 2; }
+.pcard .io { grid-row: 1 / span 2; grid-column: 3; font: 500 11.5px var(--mono); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+.decision-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.decision-card p { font-size: 13px; }
+
+.legend { display: grid; grid-template-columns: 52px 1fr; gap: 9px 12px; align-items: center; font-size: 12.5px; color: var(--fg-2); }
+.legend svg { display: block; }
+.legend small { color: var(--muted); font-size: 12px; }
+.keys { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 14px; }
+kbd { font: 500 11px var(--mono); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg); color: var(--fg-2); }
+
+.badge { display: inline-flex; align-items: center; font: 600 10px var(--mono); letter-spacing: .04em; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; white-space: nowrap; }
+.b-request { background: var(--code-bg); color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.b-response { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-2); }
+.b-async { background: transparent; color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--fg-2); }
+.b-webhook { background: var(--hook-soft); color: var(--hook); }
+.b-ui { background: color-mix(in srgb, var(--c-slate) 14%, var(--panel)); color: var(--c-slate); }
+.badges { display: inline-flex; gap: 4px; }
+
+.mlist { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.mrow {
+  display: grid; grid-template-columns: 26px 1fr auto; gap: 2px 10px; align-items: baseline; text-align: left;
+  padding: 9px 12px; background: none; border: 0; cursor: pointer; width: 100%;
+}
+.mrow + .mrow { border-top: 1px solid var(--line); }
+.mrow:hover { background: var(--bg); }
+.mrow .sn { font: 600 11px var(--mono); color: var(--pc); font-variant-numeric: tabular-nums; }
+.mrow .mt { font-weight: 500; font-size: 13px; min-width: 0; }
+.mrow .mc { grid-column: 2 / span 2; font-size: 12px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mrow .mc .dot { width: 7px; height: 7px; }
+.mrow .mc code { font-family: var(--mono); font-size: 11px; }
+.empty { font-size: 12.5px; color: var(--faint); padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: 10px; }
+
+.checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: 13px; color: var(--fg-2); }
+.checklist li { display: grid; grid-template-columns: 16px 1fr; gap: 8px; }
+.checklist li::before { content: ""; width: 10px; height: 6px; border-left: 2px solid var(--pc); border-bottom: 2px solid var(--pc); transform: rotate(-45deg); margin-top: 4px; }
+.talks { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.route { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pchip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid color-mix(in srgb, var(--pc) 45%, var(--panel)); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; font-weight: 500; background: none; cursor: pointer; }
+.pchip:hover { border-color: var(--pc); }
+.pchip.is-focus { background: color-mix(in srgb, var(--pc) 16%, var(--panel)); border-color: var(--pc); color: var(--pc); }
+.route .arr { color: var(--faint); }
+.dir { font-size: 12px; font-weight: 600; color: var(--pc); }
+
+.pairtabs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line-2); border-radius: 9px; overflow: hidden; }
+.pairtabs button { text-align: left; padding: 8px 12px; background: none; border: 0; cursor: pointer; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pairtabs button + button { border-left: 1px solid var(--line-2); }
+.pairtabs button:hover { background: var(--bg); }
+.pairtabs .on { background: var(--sel); }
+.pairtabs small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.pairtabs span { font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pairlink { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; font-size: 12.5px; color: var(--fg-2); }
+.pairlink:hover { border-color: var(--fg-2); color: var(--fg); }
+.pairlink b { font-weight: 500; }
+
+.endpoint { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; background: var(--code-bg); border-radius: 8px; font: 500 12.5px var(--mono); min-width: 0; }
+.endpoint .meth { font-weight: 600; color: var(--pc); flex: none; }
+.endpoint .path { overflow-wrap: anywhere; min-width: 0; color: var(--fg); }
+.talk { border-left: 3px solid var(--pc); padding: 2px 0 2px 12px; font-size: 13.5px; color: var(--fg); }
+.talk .eyebrow { color: var(--pc); margin-bottom: 4px; }
+
+.kv { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); font: 400 11.5px var(--mono); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.kv div { padding: 6px 10px; overflow-wrap: anywhere; min-width: 0; }
+.kv .k { color: var(--s-key); background: var(--code-bg); border-right: 1px solid var(--line); }
+.kv div:nth-child(n+3) { border-top: 1px solid var(--line); }
+.kv .v { color: var(--fg); }
+.codehead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.codehead h3 { margin: 0; }
+.copy { background: none; border: 1px solid var(--line-2); border-radius: 6px; font-size: 11.5px; padding: 2px 8px; cursor: pointer; color: var(--muted); }
+.copy:hover { color: var(--fg); border-color: var(--fg-2); }
+pre.code { margin: 0; padding: 12px 14px; background: var(--code-bg); border-radius: 8px; font: 400 11.5px/1.6 var(--mono); overflow-x: auto; color: var(--fg); white-space: pre; }
+.code .k { color: var(--s-key); }
+.code .s { color: var(--s-str); }
+.code .n { color: var(--s-num); }
+.code .l { color: var(--s-lit); }
+.code .p { color: var(--faint); }
+.illus { font-size: 11.5px; color: var(--faint); margin-top: 6px; }
+.navfoot { display: flex; gap: 8px; padding-top: 4px; }
+.navfoot .btn { flex: 1; }
+.cbtn { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line-2); background: none; cursor: pointer; font-size: 12.5px; color: var(--fg-2); }
+.cbtn:hover { border-color: var(--fg-2); color: var(--fg); }
+.cbtn svg { display: block; }
+
+/* Editor forms */
+.form { display: flex; flex-direction: column; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fl { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.fh { font-size: 11.5px; color: var(--faint); }
+.ferr { font-size: 11.5px; color: var(--danger); }
+.field input[type="text"], .field select, .field textarea, .side textarea, .optrow input, .optrow select, .grprow input {
+  width: 100%; box-sizing: border-box; border: 1px solid var(--line-2); border-radius: 7px; padding: 6px 9px;
+  background: var(--panel); color: var(--fg); font: 400 13px var(--sans); min-width: 0;
+}
+.field textarea, .side textarea { resize: vertical; line-height: 1.45; }
+.mono { font-family: var(--mono) !important; font-size: 12px !important; }
+.field input:focus, .field select:focus, .field textarea:focus, .side textarea:focus, .optrow input:focus, .grprow input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row2.r-method { grid-template-columns: 96px 1fr; }
+.checks { display: flex; flex-direction: column; gap: 6px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-2); cursor: pointer; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--panel); background: var(--pc); box-shadow: 0 0 0 1px var(--line-2); cursor: pointer; padding: 0; }
+.sw.on { box-shadow: 0 0 0 2px var(--ink); }
+.deccard { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.deccard + .deccard { margin-top: 10px; }
+.optrow { display: grid; grid-template-columns: 1fr 1fr 92px 28px; gap: 6px; align-items: center; }
+.grprow { display: grid; grid-template-columns: 1fr 28px; gap: 6px; align-items: center; }
+.grprow + .grprow { margin-top: 6px; }
+.xbtn { width: 28px; height: 28px; border: 1px solid var(--line-2); border-radius: 7px; background: none; cursor: pointer; color: var(--muted); padding: 0; }
+.xbtn:hover:not([disabled]) { color: var(--danger); border-color: var(--danger); }
+.xbtn[disabled] { opacity: .35; cursor: default; }
+.rowbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.tips { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 12.5px; color: var(--fg-2); background: color-mix(in srgb, var(--bg) 60%, var(--panel)); }
+.tips ul { margin: 6px 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--on-ink); padding: 8px 8px 8px 14px; border-radius: 8px; font-size: 12.5px; z-index: 20; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 12px; }
+.toast button { background: none; border: 1px solid color-mix(in srgb, var(--on-ink) 40%, transparent); color: var(--on-ink); border-radius: 6px; padding: 3px 10px; cursor: pointer; font-size: 12px; font-weight: 600; }
+.toast button[hidden] { display: none; }
+.toast span:only-child { padding-right: 6px; }
+
+@media (max-width: 960px) {
+  html, body { height: auto; }
+  .app { height: auto; display: block; }
+  .main { display: block; }
+  #canvas { height: 64vh; border-bottom: 1px solid var(--line); }
+  .side { border-left: 0; overflow: visible; }
+  .side-inner { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .hint { display: none; }
+}
+@media (max-width: 600px) { .brand-sep, .brand h1 { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 2v12M13 2v12" stroke="var(--on-ink)" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M3.5 5.5h8.5M10 3.6l2 1.9-2 1.9" stroke="var(--on-ink)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.5 10.5H4" stroke="var(--on-ink)" stroke-width="1.6" stroke-dasharray="2 1.6"/><path d="M6 8.6l-2 1.9 2 1.9" stroke="var(--on-ink)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="brand-name">Sequence Demo</span><span class="brand-sep" aria-hidden="true">/</span>
+      <h1 id="flowTitle">Card payment with Stripe</h1>
+    </div>
+    <div class="seg" role="group" aria-label="Mode" id="modeSeg">
+      <button type="button" data-act="mode" data-v="view" id="modeView">View</button>
+      <button type="button" data-act="mode" data-v="edit" id="modeEdit">Edit</button>
+    </div>
+    <div class="edit-tools" id="editTools" hidden>
+      <button class="btn icon-btn" type="button" data-act="undo" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/></svg></button>
+      <button class="btn icon-btn" type="button" data-act="redo" id="redoBtn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8H9"/></svg></button>
+      <span class="saved" id="savedNote"></span>
+    </div>
+    <div class="spacer"></div>
+    <div id="focusSlot"></div>
+    <div class="stepper">
+      <button class="btn" id="prevBtn" type="button" data-act="prev" aria-label="Previous step">&larr;</button>
+      <span class="count" id="count"></span>
+      <button class="btn btn-primary" id="nextBtn" type="button" data-act="next">Next &rarr;</button>
+    </div>
+    <button class="btn icon-btn" id="themeBtn" type="button" data-act="theme" aria-label="Switch theme" title="Switch light / dark"></button>
+  </header>
+  <div class="main">
+    <div id="canvas">
+      <svg id="view" aria-label="Sequence diagram">
+        <g id="bodyG"></g>
+        <rect class="hbg" id="hbg" x="0" y="0" width="100%" height="100"/>
+        <line class="hline" id="hline" x1="0" x2="100%" y1="100" y2="100"/>
+        <g id="headG"></g>
+      </svg>
+      <div class="etool" id="etool" role="toolbar" aria-label="Edit selection" hidden></div>
+      <input class="inline" id="inline" type="text" aria-label="Edit text" autocomplete="off" hidden>
+      <div class="zoombar" role="group" aria-label="Zoom">
+        <button type="button" data-act="zoom-out" aria-label="Zoom out">&minus;</button>
+        <button type="button" class="pct" id="pct" data-act="zoom-reset" title="Reset to 100%">100%</button>
+        <button type="button" data-act="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" data-act="zoom-fit" title="Fit width">Fit</button>
+      </div>
+      <div class="hint" id="hint"></div>
+    </div>
+    <aside class="side" id="side" aria-live="polite"></aside>
+  </div>
+  <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastAct" hidden></button></div>
+</div>
+
+<script>
+const EX_PARTICIPANTS = [
+  { id: "customer", name: "Customer", sub: "Cardholder", role: "Payer (a person)",
+    desc: "The person paying. Everything they type goes into the merchant's checkout page, except card details and the bank's one-time code, which go into iframes the merchant can't read.",
+    checkTitle: "What they experience",
+    checklist: ["Sees one checkout page, hosted by the merchant", "Types card details into a Stripe iframe on that page", "Completes the bank's challenge in a modal", "Sees a confirmation, or an error and a prompt to retry"] },
+  { id: "frontend", name: "Merchant frontend", sub: "Checkout page + Stripe.js", group: "merchant", role: "Client side of the integration",
+    desc: "The merchant's checkout page running in the customer's browser. It loads Stripe.js, renders Stripe's Payment Element iframe, and confirms the payment directly with Stripe using the publishable key.",
+    checklist: ["Load Stripe.js from js.stripe.com (never self-host)", "Mount the Payment Element iframe with the client_secret", "Call stripe.confirmPayment() when the customer presses Pay", "Uses the publishable key only; never sees card data", "Let Stripe.js handle next_action (3DS) automatically", "Show the error message and allow a retry on failure"] },
+  { id: "backend", name: "Merchant backend", sub: "Your server", group: "merchant", role: "Server side of the integration",
+    desc: "The merchant's server. Owns the order, creates the PaymentIntent with the secret key, returns only the client_secret to the frontend, and fulfils when the webhook arrives.",
+    checklist: ["Create the PaymentIntent server-side with the secret key", "Send an Idempotency-Key on every POST", "Expose a public HTTPS webhook endpoint", "Verify Stripe-Signature before trusting an event", "Fulfil on payment_intent.succeeded, keep the order open on payment_failed"] },
+  { id: "stripe", name: "Stripe", sub: "API + Elements + 3DS server", role: "Processor, acquirer and 3DS server",
+    desc: "Serves the Payment Element iframe, runs 3D Secure with the issuer, routes the authorization, notifies the merchant backend through signed webhooks, then clears and pays out.",
+    checklist: ["Hosts card collection in a PCI DSS Level 1 environment", "Runs EMV 3DS as the 3DS server", "Routes authorization to the card network", "Sends a signed webhook for every state change", "Batches clearing and pays out net of fees"] },
+  { id: "scheme", name: "Card scheme", sub: "Network + Issuer ACS", role: "Card network and issuing bank",
+    desc: "The directory server routes 3DS to the issuer's access control server (ACS), which challenges the cardholder. The network then carries the authorization to the issuer and settles funds. ISO 8583 and EMV 3DS messages are simplified here.",
+    checklist: ["Issuer ACS decides frictionless or challenge", "Issuer approves or declines (response code 00 = approved)", "Clears presentments in daily batches", "Settles funds net of interchange"] }
+];
+const EX_GROUPS = { merchant: { label: "Merchant · client system" } };
+
+const EX_OUTCOMES = {
+  authenticated: { label: "Authenticated", guard: "3DS authenticated", cls: "ok" },
+  failed: { label: "Failed", guard: "3DS failed", cls: "bad" }
+};
+
+const PI = "pi_3QhXk2LkdIwHu7ix0Z1aBcDe";
+const SECRET = PI + "_secret_Lk2v9QwTrM8aZ";
+const ACS_ID = "d7c1ee99-9478-44a6-b1f2-391e29c6b340";
+const WH_HEADERS = ts => ({ "Content-Type": "application/json; charset=utf-8", "Stripe-Signature": `t=${ts},v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd`, "User-Agent": "Stripe/1.0 (+https://stripe.com/docs/webhooks)" });
+const WH_CODE = `// Express, raw body required for signature check
+app.post("/webhooks/stripe", express.raw({ type: "application/json" }), (req, res) => {
+  const event = stripe.webhooks.constructEvent(
+    req.body, req.headers["stripe-signature"], process.env.STRIPE_WEBHOOK_SECRET
+  );
+  queue.add(event);          // do the work in a background job
+  res.json({ received: true });
+});`;
+
+/* kind: request (sync call), response (return), async (fire and forget). webhook: platform-pushed HTTP call. ui: a person interacting with a screen. */
+const EX_MSGS = [
+  // Checkout
+  { id: "u1", section: "Checkout", kind: "async", ui: true, from: "customer", to: "frontend",
+    title: "Go to checkout", method: "User action", path: "clicks Checkout on the cart page", ep: "clicks Checkout",
+    format: "fields",
+    body: [["Action", "Clicks Checkout"], ["Cart", "1 × Black tee (M) $34.99, 1 × Olive cap $15.00"], ["Total", "$49.99 USD"]],
+    note: "A person, not a system. Showing the customer separately makes it clear which steps happen on screen and which happen between systems." },
+  { id: "m1", section: "Checkout", kind: "request", from: "frontend", to: "backend",
+    title: "Start checkout", method: "POST", path: "/api/checkout", pair: "m4",
+    headers: { "Content-Type": "application/json", "Cookie": "session=s%3A9f2c…" },
+    body: { cart_id: "cart_7Hq2", currency: "usd", email: "jamie@example.com",
+      items: [ { sku: "TEE-BLK-M", qty: 1, unit_amount: 3499 }, { sku: "CAP-OLV", qty: 1, unit_amount: 1500 } ] },
+    code: `const res = await fetch("/api/checkout", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ cart_id, email }),
+});
+const { client_secret } = await res.json();`,
+    note: "The merchant's own frontend calls the merchant's own backend. Stripe isn't involved yet, and no card data exists yet." },
+  { id: "m2", section: "Checkout", kind: "request", from: "backend", to: "stripe",
+    title: "Create PaymentIntent", method: "POST", path: "/v1/payment_intents", pair: "m3",
+    headers: { "Authorization": "Bearer sk_test_51NxR2…", "Idempotency-Key": "ord_8812-create", "Stripe-Version": "2024-06-20", "Content-Type": "application/x-www-form-urlencoded" },
+    format: "form",
+    body: [["amount", "4999"], ["currency", "usd"], ["automatic_payment_methods[enabled]", "true"], ["receipt_email", "jamie@example.com"], ["metadata[order_id]", "ord_8812"]],
+    code: `const pi = await stripe.paymentIntents.create(
+  { amount: 4999, currency: "usd",
+    automatic_payment_methods: { enabled: true },
+    metadata: { order_id: order.id } },
+  { idempotencyKey: \`\${order.id}-create\` }
+);`,
+    note: "Server to server, with the secret key. This is the only Stripe call that must come from the backend before payment. The backend sets the amount, so the browser can't change it." },
+  { id: "m3", section: "Checkout", kind: "response", from: "stripe", to: "backend",
+    title: "PaymentIntent created", status: "200 OK", path: "PaymentIntent", pair: "m2",
+    headers: { "Content-Type": "application/json", "Request-Id": "req_Vb8kQ2mXa1" },
+    body: { id: PI, object: "payment_intent", amount: 4999, currency: "usd", status: "requires_payment_method",
+      client_secret: SECRET, automatic_payment_methods: { enabled: true }, metadata: { order_id: "ord_8812" }, livemode: false, created: 1764340212 },
+    note: "Store the pi_ id against the order. Only the client_secret goes to the frontend." },
+  { id: "m4", section: "Checkout", kind: "response", from: "backend", to: "frontend",
+    title: "Return client secret", status: "200 OK", path: "checkout session", pair: "m1",
+    headers: { "Content-Type": "application/json" },
+    body: { order_id: "ord_8812", amount: 4999, currency: "usd", client_secret: SECRET },
+    note: "The client_secret lets the frontend confirm this one PaymentIntent and nothing else. The secret key stays on the server." },
+  { id: "e1", section: "Checkout", kind: "request", from: "frontend", to: "stripe",
+    title: "Render Payment Element", method: "GET", path: "https://js.stripe.com/v3/elements-inner-payment-….html", ep: "GET js.stripe.com · iframe", pair: "e2",
+    headers: { "Referer": "https://shop.example/checkout", "Sec-Fetch-Dest": "iframe" },
+    format: "none",
+    code: `const stripe = Stripe("pk_test_51NxR2…");
+const elements = stripe.elements({ clientSecret: client_secret });
+elements.create("payment").mount("#payment-element");`,
+    note: "This happens on the client side. The checkout page asks Stripe.js to render an iframe served from js.stripe.com. The merchant backend has no part in it." },
+  { id: "e2", section: "Checkout", kind: "response", from: "stripe", to: "frontend",
+    title: "Card form iframe", status: "200 OK", path: "text/html · cross-origin iframe", pair: "e1",
+    headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "frame-ancestors *" },
+    format: "fields",
+    body: [["Frame origin", "https://js.stripe.com"], ["Fields", "Card number, expiry, CVC, postal code"], ["Readable by merchant page", "No (cross-origin)"], ["Styling", "Appearance API, matches the merchant's theme"]],
+    note: "The card form looks like part of the merchant's page, but it's Stripe's iframe. The merchant's JavaScript can't read what the customer types, which is why the merchant stays in PCI SAQ A scope." },
+  { id: "u2", section: "Checkout", kind: "async", ui: true, from: "customer", to: "frontend",
+    title: "Enter card and press Pay", method: "User action", path: "types into the Stripe iframe, presses Pay", ep: "types card · presses Pay",
+    format: "fields",
+    body: [["Card number", "4000 0027 6000 3184 (into Stripe iframe)"], ["Expiry", "12 / 29"], ["CVC", "•••"], ["Action", "Presses Pay $49.99"]],
+    note: "The Pay button belongs to the merchant's page. The card fields inside the iframe belong to Stripe." },
+
+  // Confirm & 3DS
+  { id: "c1", section: "Confirm and 3D Secure", kind: "request", from: "frontend", to: "stripe",
+    title: "Confirm payment", method: "POST", path: "/v1/payment_intents/" + PI + "/confirm", ep: "POST /v1/payment_intents/:id/confirm", pair: "c4",
+    headers: { "Authorization": "Bearer pk_test_51NxR2…", "Content-Type": "application/x-www-form-urlencoded", "Origin": "https://js.stripe.com" },
+    format: "form",
+    body: [["client_secret", SECRET], ["payment_method_data[type]", "card"], ["payment_method_data[card]", "‹tokenized inside the Stripe iframe›"], ["payment_method_options[card][request_three_d_secure]", "automatic"], ["return_url", "https://shop.example/checkout/complete"]],
+    code: `const { error } = await stripe.confirmPayment({
+  elements,
+  confirmParams: { return_url: "https://shop.example/checkout/complete" },
+});
+if (error) showError(error.message);`,
+    note: "Client side to Stripe, with the publishable key. The arrow skips the merchant backend completely: card data travels from the iframe straight to Stripe." },
+  { id: "c2", section: "Confirm and 3D Secure", kind: "request", from: "stripe", to: "scheme",
+    title: "3DS authentication request", method: "EMV 3DS", path: "AReq · directory server → issuer ACS", ep: "EMV 3DS · AReq", pair: "c3",
+    format: "fields", illustrative: true,
+    body: [["messageType", "AReq"], ["messageVersion", "2.2.0"], ["threeDSServerTransID", "8a880dc0-d2d2-4067-bcb1-b08d1690b26e"], ["acctNumber", "400000******3184"], ["purchaseAmount", "4999"], ["purchaseCurrency", "840 (USD)"], ["deviceChannel", "02 (browser)"], ["merchantName", "SHOP.EXAMPLE"]],
+    note: "Stripe's 3DS server asks the issuer, through the scheme's directory server, whether to challenge this cardholder. Low-risk payments can pass frictionless with no challenge." },
+  { id: "c3", section: "Confirm and 3D Secure", kind: "response", from: "scheme", to: "stripe",
+    title: "Challenge required", status: "ARes", path: "transStatus C", ep: "ARes · transStatus C", pair: "c2",
+    format: "fields", illustrative: true,
+    body: [["messageType", "ARes"], ["transStatus", "C (challenge required)"], ["acsTransID", ACS_ID], ["acsURL", "https://acs.issuer.example/challenge"], ["authenticationType", "02 (dynamic, one-time passcode)"]],
+    note: "The issuer wants proof from the cardholder. A frictionless approval would return transStatus Y and go straight to authorization." },
+  { id: "c4", section: "Confirm and 3D Secure", kind: "response", from: "stripe", to: "frontend",
+    title: "Requires action", status: "200 OK", path: "PaymentIntent · requires_action", pair: "c1",
+    headers: { "Content-Type": "application/json", "Request-Id": "req_Hn3pW7cZq0" },
+    body: { id: PI, object: "payment_intent", status: "requires_action", amount: 4999, currency: "usd",
+      next_action: { type: "use_stripe_sdk", use_stripe_sdk: { type: "three_d_secure_redirect", three_d_secure_2_source: "payatt_3QhXk2LkdIwHu7ix1Fv0RtYp" } } },
+    note: "Stripe.js reads next_action inside confirmPayment() and opens the challenge itself. The merchant writes no 3DS code." },
+  { id: "c5", section: "Confirm and 3D Secure", kind: "request", from: "frontend", to: "scheme",
+    title: "Open issuer challenge", method: "EMV 3DS", path: "CReq · issuer ACS iframe in a Stripe.js modal", ep: "EMV 3DS · CReq", pair: { authenticated: "s3", failed: "f3" },
+    format: "fields", illustrative: true,
+    body: [["messageType", "CReq"], ["acsTransID", ACS_ID], ["challengeWindowSize", "05 (full page)"], ["Rendered in", "Stripe.js modal on shop.example"]],
+    note: "Another client-side iframe, this time served by the issuer's bank. It appears over the merchant's checkout page." },
+  { id: "u3", section: "Confirm and 3D Secure", kind: "async", ui: true, from: "customer", to: "scheme",
+    title: "Enter one-time code", method: "User action", path: "types the SMS code into the bank's challenge", ep: "types 6-digit code",
+    format: "fields",
+    body: [["Prompt", "Enter the 6-digit code sent to •••• 4421"], ["Entered", "••••••"]],
+    note: "The customer talks to their bank directly. Neither the merchant nor Stripe sees the code. Use the switch on the alt frame below to show what happens when this passes or fails." },
+
+  // Branch: authenticated
+  { id: "s1", branch: "authenticated", section: "3D Secure result", kind: "request", from: "scheme", to: "stripe",
+    title: "Authentication result", method: "EMV 3DS", path: "RReq · ACS → 3DS server", ep: "EMV 3DS · RReq", pair: "s2",
+    format: "fields", illustrative: true,
+    body: [["messageType", "RReq"], ["transStatus", "Y (authenticated)"], ["eci", "05 (fully authenticated)"], ["authenticationValue (CAVV)", "AAABBEg0VhI0VniQEjRWAAAAAAA="], ["acsTransID", ACS_ID]],
+    note: "The issuer's ACS reports the result to Stripe through the directory server. The CAVV is the cryptographic proof that goes into the authorization." },
+  { id: "s2", branch: "authenticated", section: "3D Secure result", kind: "response", from: "stripe", to: "scheme",
+    title: "Result received", status: "RRes", path: "resultsStatus 01", ep: "RRes · received", pair: "s1",
+    format: "fields", illustrative: true,
+    body: [["messageType", "RRes"], ["resultsStatus", "01 (received)"]],
+    note: "Stripe acknowledges the result." },
+  { id: "s3", branch: "authenticated", section: "3D Secure result", kind: "response", from: "scheme", to: "frontend",
+    title: "Challenge complete", status: "CRes", path: "transStatus Y", ep: "CRes · transStatus Y", pair: "c5",
+    format: "fields", illustrative: true,
+    body: [["messageType", "CRes"], ["transStatus", "Y (authenticated)"], ["challengeCompletionInd", "Y"]],
+    note: "The challenge modal closes and control returns to Stripe.js on the checkout page." },
+  { id: "s4", branch: "authenticated", section: "Authorization", kind: "request", from: "stripe", to: "scheme",
+    title: "Authorization request", method: "ISO 8583", path: "MTI 0100", ep: "ISO 8583 · MTI 0100", pair: "s5",
+    format: "fields", illustrative: true,
+    body: [["MTI", "0100 (authorization request)"], ["DE2 PAN", "400000******3184"], ["DE3 Processing code", "000000 (purchase)"], ["DE4 Amount", "000000004999"], ["DE22 POS entry mode", "810 (e-commerce)"], ["DE49 Currency", "840 (USD)"], ["ECI", "05 (3DS authenticated)"], ["CAVV", "AAABBEg0VhI0VniQEjRWAAAAAAA="]],
+    note: "With a successful 3DS result, liability for fraud chargebacks shifts from the merchant to the issuer." },
+  { id: "s5", branch: "authenticated", section: "Authorization", kind: "response", from: "scheme", to: "stripe",
+    title: "Authorization approved", status: "MTI 0110", path: "00 Approved", ep: "MTI 0110 · 00 Approved", pair: "s4",
+    format: "fields", illustrative: true,
+    body: [["MTI", "0110 (authorization response)"], ["DE4 Amount", "000000004999"], ["DE38 Auth code", "8KX42P"], ["DE39 Response code", "00 (approved)"], ["CVC result", "M (match)"]],
+    note: "The issuer approves and places a hold on the cardholder's funds. A decline here would come back with a code such as 51 (insufficient funds)." },
+  { id: "s6", branch: "authenticated", section: "Completion", kind: "request", from: "frontend", to: "stripe",
+    title: "Fetch final status", method: "GET", path: "/v1/payment_intents/" + PI + "?client_secret=…", ep: "GET /v1/payment_intents/:id", pair: "s7",
+    headers: { "Authorization": "Bearer pk_test_51NxR2…" }, format: "none",
+    note: "Still inside confirmPayment(): Stripe.js fetches the PaymentIntent to learn the outcome." },
+  { id: "s7", branch: "authenticated", section: "Completion", kind: "response", from: "stripe", to: "frontend",
+    title: "Payment succeeded", status: "200 OK", path: "PaymentIntent · succeeded", pair: "s6",
+    headers: { "Content-Type": "application/json" },
+    body: { id: PI, object: "payment_intent", status: "succeeded", amount: 4999, amount_received: 4999, currency: "usd",
+      payment_method: "pm_1QhXm8LkdIwHu7ixR4tYuIop", latest_charge: "ch_3QhXk2LkdIwHu7ix0Qw8ErTy", next_action: null },
+    note: "Funds are authorized and captured. Stripe.js now navigates the browser to the return_url." },
+  { id: "s8", branch: "authenticated", section: "Completion", kind: "request", from: "frontend", to: "backend",
+    title: "Load return URL", method: "GET", path: "/checkout/complete?payment_intent=" + PI + "&redirect_status=succeeded", ep: "GET /checkout/complete?…", pair: "s9",
+    headers: { "Cookie": "session=s%3A9f2c…", "Referer": "https://js.stripe.com/" }, format: "none",
+    note: "The browser loads the merchant's return page. Treat redirect_status as a hint only: the customer can close the tab before this loads." },
+  { id: "s9", branch: "authenticated", section: "Completion", kind: "response", from: "backend", to: "frontend",
+    title: "Confirmation page", status: "200 OK", path: "text/html", pair: "s8",
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+    body: { order_id: "ord_8812", payment_status: "succeeded", fulfilment: "waiting_for_webhook", message: "Thanks, Jamie. Your order is confirmed." },
+    note: "The page model is shown as JSON. Fulfilment still waits for the webhook." },
+  { id: "u4", branch: "authenticated", section: "Completion", kind: "async", ui: true, from: "frontend", to: "customer",
+    title: "Show order confirmed", method: "Screen", path: "Order ord_8812 confirmed · receipt emailed", ep: "order confirmed screen",
+    format: "fields",
+    body: [["Heading", "Thanks, Jamie. Your order is confirmed."], ["Order", "ord_8812 · $49.99"], ["Card", "Visa •••• 3184"]],
+    note: "What the customer sees. Nothing on this screen should depend on the webhook having arrived yet." },
+  { id: "s10", branch: "authenticated", section: "Webhook", kind: "request", webhook: true, from: "stripe", to: "backend",
+    title: "payment_intent.succeeded", method: "POST", path: "https://shop.example/webhooks/stripe", ep: "POST /webhooks/stripe", pair: "s11",
+    headers: WH_HEADERS(1764340231),
+    body: { id: "evt_3QhXk2LkdIwHu7ix0yH5gT2s", object: "event", api_version: "2024-06-20", type: "payment_intent.succeeded", created: 1764340231, livemode: false, pending_webhooks: 1,
+      data: { object: { id: PI, object: "payment_intent", amount: 4999, amount_received: 4999, currency: "usd", status: "succeeded",
+        latest_charge: "ch_3QhXk2LkdIwHu7ix0Qw8ErTy", metadata: { order_id: "ord_8812" } } } },
+    code: WH_CODE,
+    note: "Server side, and the source of truth. Verify the Stripe-Signature header, look up the order by metadata.order_id, then fulfil. The same event can arrive twice, so handle duplicates." },
+  { id: "s11", branch: "authenticated", section: "Webhook", kind: "response", from: "backend", to: "stripe",
+    title: "Acknowledge event", status: "200 OK", path: "ack", pair: "s10",
+    headers: { "Content-Type": "application/json" }, body: { received: true },
+    note: "Return a 2xx quickly and do the slow work in a background job. Stripe retries failed deliveries with exponential backoff for up to three days." },
+  { id: "s12", branch: "authenticated", section: "Clearing and settlement · T+1", kind: "async", from: "stripe", to: "scheme",
+    title: "Clearing presentment", method: "Batch", path: "end-of-day clearing file", ep: "batch file",
+    format: "fields", illustrative: true,
+    body: [["Record", "First presentment"], ["Batch", "STRIPE-20261128-0041"], ["Auth code", "8KX42P"], ["Amount", "49.99 USD"], ["Card", "400000******3184"]],
+    note: "Asynchronous: no reply is awaited. Stripe batches captured charges and presents them to the network for clearing." },
+  { id: "s13", branch: "authenticated", section: "Clearing and settlement · T+1", kind: "async", from: "scheme", to: "stripe",
+    title: "Settlement funds", method: "Settle", path: "net settlement", ep: "net settlement",
+    format: "fields", illustrative: true,
+    body: [["Gross", "49.99 USD"], ["Interchange", "−0.90 USD"], ["Scheme fees", "−0.07 USD"], ["Net to acquirer", "49.02 USD"]],
+    note: "Funds move from the issuer through the network to Stripe, net of interchange and scheme fees. Merchants on blended pricing don't see this split." },
+  { id: "s14", branch: "authenticated", section: "Clearing and settlement · T+1", kind: "request", webhook: true, from: "stripe", to: "backend",
+    title: "payout.paid", method: "POST", path: "https://shop.example/webhooks/stripe", ep: "POST /webhooks/stripe", pair: "s15",
+    headers: WH_HEADERS(1764513600),
+    body: { id: "evt_1QjA7nLkdIwHu7ixPq2Lm9Zx", object: "event", type: "payout.paid", created: 1764513600, livemode: false,
+      data: { object: { id: "po_1QjA7nLkdIwHu7ixC3vB8nMs", object: "payout", amount: 4824, currency: "usd", arrival_date: 1764547200, method: "standard", status: "paid" } } },
+    note: "The payout is net of Stripe's fee: 2.9% + 30¢ on $49.99 is $1.75, so $48.24 lands in the bank. Reconcile against balance transactions." },
+  { id: "s15", branch: "authenticated", section: "Clearing and settlement · T+1", kind: "response", from: "backend", to: "stripe",
+    title: "Acknowledge event", status: "200 OK", path: "ack", pair: "s14",
+    headers: { "Content-Type": "application/json" }, body: { received: true },
+    note: "Same pattern as every webhook: verify, enqueue, return 200." },
+
+  // Branch: failed
+  { id: "f1", branch: "failed", section: "3D Secure result", kind: "request", from: "scheme", to: "stripe",
+    title: "Authentication result", method: "EMV 3DS", path: "RReq · ACS → 3DS server", ep: "EMV 3DS · RReq", pair: "f2",
+    format: "fields", illustrative: true,
+    body: [["messageType", "RReq"], ["transStatus", "N (not authenticated)"], ["transStatusReason", "01 (card authentication failed)"], ["eci", "07 (not authenticated)"], ["acsTransID", ACS_ID]],
+    note: "The customer entered the wrong code or cancelled the challenge. The issuer reports a failed authentication." },
+  { id: "f2", branch: "failed", section: "3D Secure result", kind: "response", from: "stripe", to: "scheme",
+    title: "Result received", status: "RRes", path: "resultsStatus 01", ep: "RRes · received", pair: "f1",
+    format: "fields", illustrative: true,
+    body: [["messageType", "RRes"], ["resultsStatus", "01 (received)"]],
+    note: "Stripe acknowledges the result." },
+  { id: "f3", branch: "failed", section: "3D Secure result", kind: "response", from: "scheme", to: "frontend",
+    title: "Challenge failed", status: "CRes", path: "transStatus N", ep: "CRes · transStatus N", pair: "c5",
+    format: "fields", illustrative: true,
+    body: [["messageType", "CRes"], ["transStatus", "N (not authenticated)"], ["challengeCompletionInd", "Y"]],
+    note: "The challenge modal closes. No authorization will be sent to the issuer." },
+  { id: "f4", branch: "failed", section: "Completion", kind: "request", from: "frontend", to: "stripe",
+    title: "Fetch final status", method: "GET", path: "/v1/payment_intents/" + PI + "?client_secret=…", ep: "GET /v1/payment_intents/:id", pair: "f5",
+    headers: { "Authorization": "Bearer pk_test_51NxR2…" }, format: "none",
+    note: "Still inside confirmPayment(): Stripe.js fetches the PaymentIntent to learn the outcome." },
+  { id: "f5", branch: "failed", section: "Completion", kind: "response", from: "stripe", to: "frontend",
+    title: "Authentication failed", status: "200 OK", path: "PaymentIntent · requires_payment_method", pair: "f4",
+    headers: { "Content-Type": "application/json" },
+    body: { id: PI, object: "payment_intent", status: "requires_payment_method", amount: 4999, currency: "usd",
+      last_payment_error: { type: "card_error", code: "payment_intent_authentication_failure",
+        message: "We are unable to authenticate your payment method. Please choose a different payment method and try again." } },
+    note: "No authorization was sent, so the card isn't charged and no hold is placed. confirmPayment() resolves with an error and there is no redirect." },
+  { id: "u5", branch: "failed", section: "Completion", kind: "async", ui: true, from: "frontend", to: "customer",
+    title: "Show payment error", method: "Screen", path: "error under the Payment Element, Pay re-enabled", ep: "error message · retry",
+    format: "fields",
+    body: [["Message", "We are unable to authenticate your payment method. Please choose a different payment method and try again."], ["Pay button", "Re-enabled"], ["Same PaymentIntent", "Yes, the customer can retry"]],
+    note: "The frontend shows error.message from confirmPayment(). The customer can try another card on the same PaymentIntent, so the backend doesn't need a new one." },
+  { id: "f6", branch: "failed", section: "Webhook", kind: "request", webhook: true, from: "stripe", to: "backend",
+    title: "payment_intent.payment_failed", method: "POST", path: "https://shop.example/webhooks/stripe", ep: "POST /webhooks/stripe", pair: "f7",
+    headers: WH_HEADERS(1764340238),
+    body: { id: "evt_3QhXk2LkdIwHu7ix0pF4kD1q", object: "event", api_version: "2024-06-20", type: "payment_intent.payment_failed", created: 1764340238, livemode: false,
+      data: { object: { id: PI, object: "payment_intent", status: "requires_payment_method", amount: 4999, currency: "usd",
+        last_payment_error: { type: "card_error", code: "payment_intent_authentication_failure", payment_method: { id: "pm_1QhXm8LkdIwHu7ixR4tYuIop", card: { brand: "visa", last4: "3184" } } },
+        metadata: { order_id: "ord_8812" } } } },
+    code: WH_CODE,
+    note: "Keep the order open rather than cancelling it, because the customer may retry. Use this event for recovery emails and conversion analytics." },
+  { id: "f7", branch: "failed", section: "Webhook", kind: "response", from: "backend", to: "stripe",
+    title: "Acknowledge event", status: "200 OK", path: "ack", pair: "f6",
+    headers: { "Content-Type": "application/json" }, body: { received: true },
+    note: "Same pattern as every webhook: verify, enqueue, return 200." }
+];
+
+
+/* ================= Flow data ================= */
+const KEY = "sequence-demo:flow:v1", OLD_KEY = "seq-flow-v1";
+const MSG_KINDS = ["request", "response", "async"], ITEM_KINDS = ["divider", "end", "goto"];
+const isMsg = m => !!m && MSG_KINDS.includes(m.kind);
+const COLOR_NAMES = ["slate", "blue", "teal", "violet", "pink", "amber", "green", "red"];
+const TONES = [["ok", "Positive"], ["bad", "Negative"], ["neutral", "Neutral"]];
+const KIND = {
+  request: { short: "Sync", label: "Sync request" },
+  response: { short: "Response", label: "Response" },
+  async: { short: "Async", label: "Async" },
+  divider: { short: "Flow", label: "Flow divider" },
+  end: { short: "End", label: "End" },
+  goto: { short: "Go back", label: "Go back to a step" }
+};
+
+function buildExample() {
+  const colors = { customer: "slate", frontend: "blue", backend: "teal", stripe: "violet", scheme: "pink" };
+  const descs = {
+    authenticated: "The customer passes the challenge. Stripe authorizes with the CAVV, fraud liability shifts to the issuer, and the backend fulfils on the webhook. Clearing and payout follow.",
+    failed: "The customer fails the challenge. No authorization is sent and nothing is charged. The frontend shows the error, and the backend receives payment_failed and keeps the order open for a retry."
+  };
+  return JSON.parse(JSON.stringify({
+    version: 1,
+    title: "Card payment with Stripe",
+    summary: "A customer pays $49.99 by card. The merchant backend creates a PaymentIntent, the merchant frontend renders Stripe's card iframe and confirms the payment directly with Stripe, and the issuer asks for a 3D Secure challenge.",
+    participants: EX_PARTICIPANTS.map(p => ({ ...p, color: colors[p.id] || "slate" })),
+    groups: Object.entries(EX_GROUPS).map(([id, g]) => ({ id, label: g.label })),
+    decisions: [{ id: "3ds", question: "3DS outcome?", options: Object.entries(EX_OUTCOMES).map(([id, o]) => ({ id, label: o.label, guard: o.guard, tone: o.cls, desc: descs[id] || "" })) }],
+    messages: EX_MSGS.map(m => {
+      const o = { ...m };
+      if (o.branch) { o.alt = { d: "3ds", o: o.branch }; delete o.branch; }
+      if (o.kind !== "response") delete o.pair;
+      return o;
+    })
+  }));
+}
+/* The example with a nested decision, loop-backs, end markers and a second flow. */
+function buildFullExample() {
+  const ex = buildExample();
+  ex.decisions[0].options[0].desc = "The customer passes the challenge and Stripe sends the authorization. The nested decision shows what the issuer answers.";
+  ex.decisions.push({ id: "auth", parent: { d: "3ds", o: "authenticated" }, question: "Authorization result?", options: [
+    { id: "approved", label: "Approved", guard: "approved", tone: "ok", desc: "The issuer approves. The payment succeeds, the backend fulfils on the webhook, and clearing and payout follow." },
+    { id: "soft", label: "Soft decline", guard: "soft decline · can retry", tone: "neutral", desc: "The issuer declines for a reason that may pass on a retry, such as insufficient funds. The customer is asked to try again and the flow goes back to card entry." },
+    { id: "hard", label: "Hard decline", guard: "hard decline · stop", tone: "bad", desc: "The issuer declines for good, for example a card reported lost. Retrying the same card won't work, so this attempt ends." }] });
+  const L = ex.messages, idx = id => L.findIndex(m => m.id === id);
+  const APPROVED = { d: "auth", o: "approved" }, SOFT = { d: "auth", o: "soft" }, HARD = { d: "auth", o: "hard" };
+  ["s5", "s6", "s7", "s8", "s9", "u4", "s10", "s11", "s12", "s13", "s14", "s15"].forEach(id => { L[idx(id)].alt = { ...APPROVED }; });
+  const pk = { "Authorization": "Bearer pk_test_51NxR2…" };
+  const fetchStatus = (id, alt, pair) => ({ id, alt, section: "Completion", kind: "request", from: "frontend", to: "stripe", title: "Fetch final status", method: "GET", path: "/v1/payment_intents/" + PI + "?client_secret=…", ep: "GET /v1/payment_intents/:id", headers: pk, format: "none", note: "Still inside confirmPayment(): Stripe.js fetches the PaymentIntent to learn the outcome." });
+  const failedHook = (id, alt, code, decline) => ({ id, alt, section: "Webhook", kind: "request", webhook: true, from: "stripe", to: "backend", title: "payment_intent.payment_failed", method: "POST", path: "https://shop.example/webhooks/stripe", ep: "POST /webhooks/stripe",
+    headers: WH_HEADERS(1764340240), code: WH_CODE,
+    body: { id: "evt_3QhXk2LkdIwHu7ix" + id, object: "event", type: "payment_intent.payment_failed", livemode: false, data: { object: { id: PI, object: "payment_intent", status: "requires_payment_method", last_payment_error: { type: "card_error", code, decline_code: decline }, metadata: { order_id: "ord_8812" } } } } });
+  const ack = (id, alt, pair) => ({ id, alt, section: "Webhook", kind: "response", from: "backend", to: "stripe", title: "Acknowledge event", status: "200 OK", path: "ack", pair, headers: { "Content-Type": "application/json" }, body: { received: true }, note: "Verify, enqueue, return 200." });
+  const soft = [
+    { id: "sd1", alt: SOFT, section: "Authorization", kind: "response", from: "scheme", to: "stripe", title: "Soft decline", status: "MTI 0110", path: "51 Insufficient funds", ep: "MTI 0110 · 51 Insufficient funds", pair: "s4",
+      format: "fields", illustrative: true, body: [["MTI", "0110 (authorization response)"], ["DE39 Response code", "51 (insufficient funds)"], ["DE38 Auth code", "none"]],
+      note: "A soft decline: the issuer might approve later or for a smaller amount. Stripe reports it as decline_code insufficient_funds." },
+    fetchStatus("sd2", SOFT),
+    { id: "sd3", alt: SOFT, section: "Completion", kind: "response", from: "stripe", to: "frontend", title: "Card declined", status: "200 OK", path: "PaymentIntent · requires_payment_method", pair: "sd2",
+      body: { id: PI, object: "payment_intent", status: "requires_payment_method", last_payment_error: { type: "card_error", code: "card_declined", decline_code: "insufficient_funds", message: "Your card has insufficient funds." } },
+      note: "confirmPayment() resolves with this error. The PaymentIntent stays open, so the same one can be retried." },
+    { id: "sd4", alt: SOFT, section: "Completion", kind: "async", ui: true, from: "frontend", to: "customer", title: "Ask to try again", method: "Screen", path: "error under the Payment Element", ep: "error · Pay re-enabled",
+      format: "fields", body: [["Message", "Your card has insufficient funds. Try again or use another card."], ["Pay button", "Re-enabled"]], note: "Show error.message and keep the form filled in." },
+    failedHook("sd5", SOFT, "card_declined", "insufficient_funds"), ack("sd6", SOFT, "sd5"),
+    { id: "sd7", alt: SOFT, section: "Retry", kind: "goto", at: "customer", target: "u2", title: "Customer tries again",
+      note: "The same PaymentIntent is reused. The customer retries the same card later or enters another one, so the flow goes back to card entry." }
+  ];
+  const hard = [
+    { id: "hd1", alt: HARD, section: "Authorization", kind: "response", from: "scheme", to: "stripe", title: "Hard decline", status: "MTI 0110", path: "41 Lost card", ep: "MTI 0110 · 41 Lost card", pair: "s4",
+      format: "fields", illustrative: true, body: [["MTI", "0110 (authorization response)"], ["DE39 Response code", "41 (lost card, pick up)"]],
+      note: "A hard decline. Card networks limit retries on these and can charge fees for them, so never retry this card." },
+    fetchStatus("hd2", HARD),
+    { id: "hd3", alt: HARD, section: "Completion", kind: "response", from: "stripe", to: "frontend", title: "Card declined", status: "200 OK", path: "PaymentIntent · requires_payment_method", pair: "hd2",
+      body: { id: PI, object: "payment_intent", status: "requires_payment_method", last_payment_error: { type: "card_error", code: "card_declined", decline_code: "lost_card", message: "Your card was declined." } },
+      note: "Stripe shows a generic message for lost or stolen cards, so a fraudster learns nothing from it." },
+    failedHook("hd4", HARD, "card_declined", "lost_card"), ack("hd5", HARD, "hd4"),
+    { id: "hd6", alt: HARD, section: "Outcome", kind: "end", at: "backend", title: "Attempt ends",
+      note: "This attempt is over. The backend can offer another payment method, but it never retries the declined card." }
+  ];
+  L.splice(idx("s15") + 1, 0, ...soft, ...hard);
+  L.splice(idx("f7") + 1, 0, { id: "f8", alt: { d: "3ds", o: "failed" }, section: "Retry", kind: "goto", at: "customer", target: "u2", title: "Customer tries another card",
+    note: "Authentication failed, but the order is still open. The customer can enter a different card and the flow starts again from card entry." });
+  L.unshift({ id: "dv1", kind: "divider", title: "Checkout and payment", note: "A customer pays $49.99 by card. The issuer asks for 3D Secure, then approves or declines." });
+  L.push(
+    { id: "dv2", kind: "divider", title: "Refund", note: "Days later, the merchant refunds the order from its backend." },
+    { id: "r1", section: "Refund", kind: "request", from: "backend", to: "stripe", title: "Create refund", method: "POST", path: "/v1/refunds",
+      headers: { "Authorization": "Bearer sk_test_51NxR2…", "Idempotency-Key": "ord_8812-refund" }, format: "form",
+      body: [["payment_intent", PI], ["amount", "4999"], ["reason", "requested_by_customer"]],
+      code: `await stripe.refunds.create(
+  { payment_intent: order.paymentIntentId, reason: "requested_by_customer" },
+  { idempotencyKey: \`\${order.id}-refund\` }
+);`, note: "Refunds are server side only. Leave out amount for a full refund." },
+    { id: "r2", section: "Refund", kind: "response", from: "stripe", to: "backend", title: "Refund created", status: "200 OK", path: "Refund · pending", pair: "r1",
+      body: { id: "re_3QjB2mLkdIwHu7ix1aZ9kQ3w", object: "refund", amount: 4999, currency: "usd", status: "pending", payment_intent: PI, reason: "requested_by_customer" },
+      note: "Most card refunds move to succeeded within seconds. The cardholder sees the credit in 5 to 10 business days." },
+    { id: "r3", section: "Refund", kind: "async", from: "stripe", to: "scheme", title: "Refund credit", method: "Batch", path: "clearing file", ep: "batch file",
+      format: "fields", illustrative: true, body: [["Record", "Credit (refund)"], ["Original auth code", "8KX42P"], ["Amount", "49.99 USD"]],
+      note: "A refund clears like a purchase in reverse. Stripe's fee on the original charge isn't returned." },
+    { id: "r4", section: "Webhook", kind: "request", webhook: true, from: "stripe", to: "backend", title: "charge.refunded", method: "POST", path: "https://shop.example/webhooks/stripe", ep: "POST /webhooks/stripe",
+      headers: WH_HEADERS(1764772800), code: WH_CODE,
+      body: { id: "evt_3QjB2mLkdIwHu7ix0rF1nB7d", object: "event", type: "charge.refunded", livemode: false, data: { object: { id: "ch_3QhXk2LkdIwHu7ix0Qw8ErTy", object: "charge", amount: 4999, amount_refunded: 4999, refunded: true, payment_intent: PI } } },
+      note: "Update the order and stock from this event, not from the API response." },
+    { id: "r5", section: "Webhook", kind: "response", from: "backend", to: "stripe", title: "Acknowledge event", status: "200 OK", path: "ack", pair: "r4", headers: { "Content-Type": "application/json" }, body: { received: true }, note: "Verify, enqueue, return 200." },
+    { id: "r6", section: "Customer", kind: "async", ui: true, from: "backend", to: "customer", title: "Refund confirmation email", method: "Email", path: "Your refund of $49.99 is on its way", ep: "email",
+      format: "fields", body: [["Subject", "Your refund of $49.99 is on its way"], ["Order", "ord_8812"]], note: "Sent by the merchant, or by Stripe if refund receipts are switched on." },
+    { id: "r7", section: "Customer", kind: "end", at: "customer", title: "Refund complete", note: "The order is closed and the money is back on the card." }
+  );
+  ex.summary = "Two flows in one chart. A customer pays $49.99 by card with a 3D Secure challenge and an issuer decision, then the merchant refunds the order.";
+  return ex;
+}
+
+const safeId = s => String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]/g, "");
+const newId = pre => pre + Math.random().toString(36).slice(2, 8).replace(/[^a-z0-9]/g, "0");
+
+function normalizeFlow(f) {
+  if (!f || !Array.isArray(f.participants) || !Array.isArray(f.messages)) throw new Error("A flow needs participants and messages arrays.");
+  const out = {
+    version: 1,
+    title: String(f.title || "Untitled flow"),
+    summary: String(f.summary || ""),
+    groups: [], decisions: [], participants: [], messages: [],
+    settings: { autoResponse: !(f.settings && f.settings.autoResponse === false) }
+  };
+  const pMap = {}, seen = new Set();
+  const uniq = (raw, pre) => { let id = safeId(raw); if (!id || seen.has(id)) { do { id = newId(pre); } while (seen.has(id)); } seen.add(id); return id; };
+  (Array.isArray(f.groups) ? f.groups : []).forEach(g => { if (g && g.id != null) out.groups.push({ id: uniq(g.id, "g"), label: String(g.label || "Group") }); });
+  const gIds = new Set(out.groups.map(g => g.id));
+  f.participants.forEach(p => {
+    if (!p) return;
+    const id = uniq(p.id, "p"); pMap[p.id] = id;
+    const np = { ...p, id, name: String(p.name || "Participant"), sub: String(p.sub || ""), role: String(p.role || ""), desc: String(p.desc || ""),
+      color: COLOR_NAMES.includes(p.color) ? p.color : "slate", checklist: Array.isArray(p.checklist) ? p.checklist.map(String) : [] };
+    if (!gIds.has(safeId(p.group))) delete np.group; else np.group = safeId(p.group);
+    out.participants.push(np);
+  });
+  (Array.isArray(f.decisions) ? f.decisions : []).forEach(d => {
+    if (!d || !Array.isArray(d.options)) return;
+    const nd = { id: uniq(d.id, "d"), question: String(d.question || "Decision?"), options: [], _src: d.id, _parent: d.parent };
+    d.options.forEach(o => { if (o) nd.options.push({ id: uniq(o.id, "o"), label: String(o.label || "Option"), guard: String(o.guard || o.label || ""), tone: ["ok", "bad", "neutral"].includes(o.tone) ? o.tone : "neutral", desc: String(o.desc || ""), _src: o.id }); });
+    if (nd.options.length) out.decisions.push(nd);
+  });
+  const mapAlt = alt => {
+    if (!alt) return null;
+    const d = out.decisions.find(x => x._src === alt.d), o = d && d.options.find(x => x._src === alt.o);
+    return d && o ? { d: d.id, o: o.id } : null;
+  };
+  out.decisions.forEach(d => { const p = mapAlt(d._parent); if (p && p.d !== d.id) d.parent = p; });
+  // drop parent links that form a loop
+  out.decisions.forEach(d => { let cur = d.parent, n = 0; while (cur && n++ < 30) { if (cur.d === d.id) { delete d.parent; break; } const x = out.decisions.find(y => y.id === cur.d); cur = x && x.parent; } });
+  const mMap = {};
+  f.messages.forEach(m => {
+    if (!m) return;
+    if (ITEM_KINDS.includes(m.kind)) {
+      const defaults = { divider: "New flow", end: "End", goto: "Go back" };
+      const nm = { ...m, id: uniq(m.id, "n"), kind: m.kind, title: String(m.title || defaults[m.kind]), section: String(m.section || "") };
+      delete nm.from; delete nm.to; delete nm.pair;
+      if (m.kind === "divider") { delete nm.alt; delete nm.at; nm.section = ""; }
+      else { if (!(m.at in pMap)) return; nm.at = pMap[m.at]; const a = mapAlt(m.alt); if (a) nm.alt = a; else delete nm.alt; }
+      mMap[m.id] = nm.id; out.messages.push(nm); return;
+    }
+    if (!(m.from in pMap) || !(m.to in pMap) || pMap[m.from] === pMap[m.to]) return;
+    const nm = { ...m, id: uniq(m.id, "n"), from: pMap[m.from], to: pMap[m.to], title: String(m.title || "Untitled"),
+      kind: MSG_KINDS.includes(m.kind) ? m.kind : "request", section: String(m.section || "") };
+    delete nm.at; delete nm.target;
+    mMap[m.id] = nm.id;
+    const a = mapAlt(m.alt); if (a) nm.alt = a; else delete nm.alt;
+    out.messages.push(nm);
+  });
+  const src = new Map(f.messages.filter(Boolean).map(m => [mMap[m.id], m]));
+  out.messages.forEach(m => {
+    const o = src.get(m.id) || {};
+    if (m.kind === "response" && o.pair != null && mMap[o.pair]) m.pair = mMap[o.pair]; else delete m.pair;
+    if (m.kind === "goto") { if (o.target != null && mMap[o.target]) m.target = mMap[o.target]; else delete m.target; }
+  });
+  out.decisions.forEach(d => { delete d._src; delete d._parent; d.options.forEach(o => delete o._src); });
+  return out;
+}
+/* ================= State ================= */
+let FLOW = null, loadedFromStorage = false;
+const state = { sel: null, focus: null, choice: {}, mode: "view", saved: "example", importOpen: false };
+let VIS = [], byId = {}, pById = {}, pIndex = {};
+let hist = [], hIdx = -1, resetArmed = 0, lastSideKey = "";
+let LAYOUT = { secs: [], frames: [], groups: {}, addTop: null };
+let anchorsApi = null, commentMode = false, threadList = [], composerAnchor = null, placeQueued = false;
+let inlineEd = null, gest = null, lastEditClick = { key: null, t: 0 };
+
+try { const s = localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY); if (s) { FLOW = normalizeFlow(JSON.parse(s)); loadedFromStorage = true; state.saved = "saved"; } } catch (_) { FLOW = null; }
+if (!FLOW) FLOW = normalizeFlow(buildFullExample());
+
+const $ = id => document.getElementById(id);
+const svg = $("view");
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const cssColor = c => COLOR_NAMES.includes(c) ? c : "slate";
+const pcol = c => `--pc: var(--c-${cssColor(c)})`;
+const pc = id => pcol((pById[id] || {}).color);
+const involves = (m, p) => isMsg(m) ? (m.from === p || m.to === p) : m.at === p;
+const ownerOf = m => isMsg(m) ? m.from : m.at;
+const epText = m => m.ep || (m.kind === "response" ? [m.status, m.path].filter(Boolean).join(" · ") : [m.method, m.path].filter(Boolean).join(" "));
+const ser = sp => JSON.stringify(FLOW, (k, v) => (k && k[0] === "_") ? undefined : v, sp);
+const decById = id => FLOW.decisions.find(d => d.id === id);
+const optOf = alt => { const d = alt && decById(alt.d); return d ? d.options.find(o => o.id === alt.o) : null; };
+const altKey = m => pathOf(m.alt).map(p => p.d + ":" + p.o).join("/");
+/* A branch is {d, o}; a decision can sit inside another decision's option (decision.parent), so a branch has a path from the outside in. */
+function pathOf(alt) {
+  const out = []; let cur = alt, guard = 0;
+  while (cur && guard++ < 24) { const d = decById(cur.d); if (!d || !d.options.some(o => o.id === cur.o)) break; out.unshift({ d: cur.d, o: cur.o }); cur = d.parent; }
+  return out;
+}
+const depthAt = (m, i) => { const p = pathOf(m && m.alt)[i]; return p ? p.d : null; };
+function branchLabel(alt) {
+  return pathOf(alt).map(p => { const d = decById(p.d), o = d.options.find(x => x.id === p.o); return `${d.question.replace(/\?$/, "")} → ${o.label}`; }).join(" › ");
+}
+const cxOf = id => G + LANE * (pIndex[id] + 0.5);
+function uniqueId(pre) { let id; do { id = newId(pre); } while (byId[id] || pById[id] || FLOW.groups.some(g => g.id === id) || FLOW.decisions.some(d => d.id === id || d.options.some(o => o.id === id))); return id; }
+
+function rebuild() {
+  byId = Object.fromEntries(FLOW.messages.map(m => [m.id, m]));
+  pById = Object.fromEntries(FLOW.participants.map(p => [p.id, p]));
+  pIndex = Object.fromEntries(FLOW.participants.map((p, i) => [p.id, i]));
+  FLOW.decisions.forEach(d => { if (!d.options.some(o => o.id === state.choice[d.id])) state.choice[d.id] = d.options[0] && d.options[0].id; });
+  if (state.sel && !byId[state.sel]) state.sel = null;
+  if (state.focus && !pById[state.focus]) state.focus = null;
+}
+function isVisible(m) { return m.kind === "divider" || pathOf(m.alt).every(p => state.choice[p.d] === p.o); }
+function computeVisible() {
+  FLOW.messages.forEach(m => { m._n = null; m._y = null; m._top = null; m._h = null; });
+  const ok = m => m.kind === "divider" || (isMsg(m) ? pById[m.from] && pById[m.to] : !!pById[m.at]);
+  VIS = FLOW.messages.filter(m => ok(m) && isVisible(m));
+  let n = 0; VIS.forEach(m => { if (isMsg(m)) m._n = ++n; });
+}
+function pairOf(m) {
+  if (!m) return null;
+  if (m.kind === "request") {
+    const i = VIS.indexOf(m); if (i < 0) return null;
+    for (let j = i + 1; j < VIS.length; j++) { const r = VIS[j]; if (r.kind === "response" && r.pair === m.id) return r; }
+    return null;
+  }
+  if (m.kind === "response") { const q = byId[m.pair]; return q && q.kind === "request" && VIS.includes(q) && VIS.indexOf(q) < VIS.indexOf(m) ? q : null; }
+  return null;
+}
+const reqOf = m => !m ? null : m.kind === "request" ? m : m.kind === "response" ? pairOf(m) : null;
+
+/* ================= History & saving ================= */
+function save(s) {
+  try { localStorage.setItem(KEY, s); state.saved = "saved"; } catch (_) { state.saved = "blocked"; }
+}
+function commit() {
+  rebuild();
+  const s = ser();
+  if (hist[hIdx] === s) return;
+  hist = hist.slice(0, hIdx + 1); hist.push(s);
+  if (hist.length > 200) hist.shift();
+  hIdx = hist.length - 1;
+  save(s);
+}
+function restore(i) { hIdx = i; FLOW = JSON.parse(hist[hIdx]); save(hist[hIdx]); render(); }
+function undo() { if (hIdx > 0) restore(hIdx - 1); }
+function redo() { if (hIdx < hist.length - 1) restore(hIdx + 1); }
+
+/* ================= Diagram ================= */
+const G = 60, SX = 36, HEAD_H = 100, ROW = 58, SEC = 32, F_HEAD = 40, F_FOOT = 44, LANE = 218, BAR = 10, NEST = 5, ADD_H = 130, PADD_W = 150, DIV_H = 70, ITEM_H = 48, FI = 12;
+let W = 0, H = 0;
+
+function segPath(x, y, w, h, rl, rr) {
+  return `M${x + rl} ${y} H${x + w - rr} ${rr ? `A${rr} ${rr} 0 0 1 ${x + w - rr} ${y + h}` : `V${y + h}`} H${x + rl} ${rl ? `A${rl} ${rl} 0 0 1 ${x + rl} ${y}` : `V${y}`} Z`;
+}
+function markPath(tone, sx, ty) {
+  if (tone === "ok") return `M${sx + 14} ${ty + 12} l4 4 l7 -8`;
+  if (tone === "bad") return `M${sx + 14} ${ty + 8} l8 8 M${sx + 22} ${ty + 8} l-8 8`;
+  return `M${sx + 15} ${ty + 12} a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0`;
+}
+
+function renderCanvas() {
+  const P = FLOW.participants, n = P.length, edit = state.mode === "edit";
+  const laneEnd = G + LANE * n;
+  W = laneEnd + 8 + (edit ? PADD_W : 0);
+  const FX = 52, FX2 = Math.max(laneEnd + 4, FX + 560);
+
+  // layout: walk the visible items, opening and closing (possibly nested) alt frames as the branch path changes
+  let y = 6, lastSec = null, flowNo = 0;
+  const secs = [], frames = [], stack = [];
+  const closeTop = () => { const fr = stack.pop(); fr.elseY = y + 6; y += F_FOOT; fr.bottom = y - 6; frames.push(fr); lastSec = null; };
+  VIS.forEach(m => {
+    const path = m.kind === "divider" ? [] : pathOf(m.alt);
+    let k = 0;
+    while (k < stack.length && k < path.length && stack[k].d === path[k].d && stack[k].o === path[k].o) k++;
+    while (stack.length > k) closeTop();
+    if (m.kind === "divider") { lastSec = null; m._flow = ++flowNo; m._top = y; m._h = DIV_H; m._y = y + DIV_H / 2; y += DIV_H; return; }
+    for (let i = k; i < path.length; i++) { stack.push({ d: path[i].d, o: path[i].o, top: y, depth: i, optX: {} }); y += F_HEAD; lastSec = null; }
+    if (m.section !== lastSec) { lastSec = m.section; if (m.section) { secs.push({ label: m.section, y, depth: stack.length, first: m.id }); y += SEC; } }
+    const h = isMsg(m) ? ROW : ITEM_H;
+    m._top = y; m._h = h; m._y = isMsg(m) ? y + 31 : y + h / 2; y += h;
+  });
+  while (stack.length) closeTop();
+  frames.sort((a, b) => a.depth - b.depth);
+  let addTop = null;
+  if (edit) { addTop = y + 8; y += ADD_H; }
+  H = Math.max(y + 24, 220);
+  LAYOUT = { secs, frames, groups: {}, addTop, FX, FX2 };
+  const fx0 = d => FX + d * FI, fx1 = d => FX2 - d * FI;
+
+  // activation bars: sync request → its response, on the callee lifeline
+  const bars = [];
+  VIS.forEach(m => {
+    if (m.kind !== "request") return;
+    const r = pairOf(m);
+    if (r && r._y > m._y) bars.push({ p: m.to, y0: m._y, y1: r._y, req: m.id, depth: 0 });
+  });
+  bars.forEach(b => { b.depth = bars.filter(o => o !== b && o.p === b.p && o.y0 <= b.y0 && o.y1 >= b.y1 && (o.y0 < b.y0 || o.y1 > b.y1)).length; });
+  const edge = (pid, yy, towardRight) => {
+    const on = bars.filter(b => b.p === pid && b.y0 <= yy + .1 && b.y1 >= yy - .1);
+    if (!on.length) return cxOf(pid);
+    const d = Math.max(...on.map(b => b.depth));
+    return cxOf(pid) + d * NEST + (towardRight ? BAR / 2 : -BAR / 2);
+  };
+
+  const sel = state.sel ? byId[state.sel] : null;
+  const selPair = pairOf(sel), selReq = reqOf(sel);
+  const selTarget = sel && sel.kind === "goto" ? byId[sel.target] : null;
+  const f = state.focus, dim = !edit && f;
+  const ed = key => edit ? ` data-edit="${esc(key)}"` : "";
+
+  // header
+  let h = "";
+  FLOW.groups.forEach(g => {
+    const idx = P.map((p, i) => p.group === g.id ? i : -1).filter(i => i >= 0);
+    if (!idx.length) return;
+    const gx0 = G + LANE * Math.min(...idx) + 8, gx1 = G + LANE * (Math.max(...idx) + 1) - 8;
+    LAYOUT.groups[g.id] = { cx: (gx0 + gx1) / 2 };
+    h += `<rect class="grp" x="${gx0}" y="6" width="${gx1 - gx0}" height="${HEAD_H - 14}" rx="12"/>`;
+    h += `<text class="grp-t${edit ? " ed" : ""}" x="${(gx0 + gx1) / 2}" y="21" text-anchor="middle"${ed("group:" + g.id)}>${esc(g.label)}</text>`;
+  });
+  P.forEach(p => {
+    const x = cxOf(p.id), bw = LANE - 44, by = 30;
+    let cls = "pbox";
+    if (f === p.id) cls += " is-focus"; else if (dim) cls += " is-dim";
+    h += `<line class="lifeline${f === p.id ? " is-focus" : ""}" style="${pc(p.id)}" x1="${x}" y1="${by + 52}" x2="${x}" y2="${HEAD_H}"/>`;
+    h += `<g class="${cls}" style="${pc(p.id)}" data-p="${p.id}"${edit ? ` data-drag="pmove"` : ""} tabindex="0" role="button" aria-pressed="${f === p.id}" aria-label="${edit ? "Select" : "Focus"} ${esc(p.name)}">
+      <rect x="${x - bw / 2}" y="${by}" width="${bw}" height="52" rx="9"/>
+      <text class="pn" x="${x}" y="${by + 22}" text-anchor="middle"${ed("pname:" + p.id)}>${esc(p.name)}</text>
+      <text class="ps" x="${x}" y="${by + 39}" text-anchor="middle"${ed("psub:" + p.id)}>${esc(p.sub || (edit ? "add subtitle" : ""))}</text>
+    </g>`;
+  });
+  if (edit) h += `<g class="padd" data-act="add-participant" role="button" tabindex="0" aria-label="Add participant"><rect x="${laneEnd + 14}" y="30" width="${PADD_W - 28}" height="52" rx="9"/><text x="${laneEnd + PADD_W / 2}" y="60" text-anchor="middle">+ Participant</text></g>`;
+  h += `<g id="ghostH"></g>`;
+  $("headG").innerHTML = h;
+
+  // body
+  let b = "";
+  const selIds = new Set([sel && sel.id, selPair && selPair.id, selTarget && selTarget.id].filter(Boolean));
+  VIS.forEach(m => { if (m.kind !== "divider") b += `<rect class="band${selIds.has(m.id) ? " is-sel" : ""}" x="0" y="${m._top + 2}" width="${W}" height="${m._h - 4}" rx="6"/>`; });
+  if (edit) {
+    const zw = Math.max(LANE * n, 300);
+    b += `<rect class="addzone" x="${G}" y="${addTop}" width="${zw}" height="${ADD_H - 24}" rx="10"/>`;
+    b += `<text class="addzone-t" x="${G + zw / 2}" y="${addTop + 34}" text-anchor="middle">${n >= 2 ? "Drag from one lifeline to another to add a message" : "Add two participants, then drag between their lifelines"}</text>`;
+    const btns = [["end", "+ End"], ["goto", "+ Go back"], ["divider", "+ New flow"]];
+    let bx = G + zw / 2 - (btns.length * 104 - 8) / 2;
+    btns.forEach(([k, label]) => {
+      b += `<g class="switch addbtn" data-act="append" data-v="${k}" role="button" tabindex="0"><rect class="sw-bg" x="${bx}" y="${addTop + 50}" width="96" height="26" rx="13"/><text class="sw-t" x="${bx + 48}" y="${addTop + 67}" text-anchor="middle">${label}</text></g>`;
+      bx += 104;
+    });
+  }
+  P.forEach(p => { const x = cxOf(p.id); b += `<line class="lifeline${f === p.id ? " is-focus" : ""}" style="${pc(p.id)}" x1="${x}" y1="0" x2="${x}" y2="${H}"/>`; });
+  if (edit) P.forEach(p => { b += `<rect class="lane-hit" style="${pc(p.id)}" data-drag="lane" data-lane="${p.id}" x="${cxOf(p.id) - 10}" y="0" width="20" height="${H}"/>`; });
+
+  secs.forEach(s => {
+    const ly = s.y + SEC / 2 + 4, d = s.depth;
+    const x0 = d ? fx0(d - 1) + 1 : 0, x1 = d ? fx1(d - 1) - 1 : W, lx = d ? fx0(d - 1) + 10 : SX - 10;
+    s.lx = lx; s.ly = ly;
+    b += `<line class="sec-line" x1="${x0}" y1="${ly - 4}" x2="${x1}" y2="${ly - 4}"/>`;
+    b += `<rect class="sec-bg" x="${lx - 4}" y="${ly - 14}" width="${s.label.length * 7.6 + 14}" height="20"/>`;
+    b += `<text class="sec-label${edit ? " ed" : ""}" x="${lx}" y="${ly}"${ed("section:" + s.first)}>${esc(s.label)}</text>`;
+  });
+
+  bars.sort((a, c) => a.depth - c.depth).forEach(bar => {
+    let cls = "act";
+    if (selReq && bar.req === selReq.id) cls += " is-on";
+    if (dim && bar.p !== f && !involves(byId[bar.req], f)) cls += " is-dim";
+    b += `<rect class="${cls}" style="${pc(bar.p)}" x="${cxOf(bar.p) - BAR / 2 + bar.depth * NEST}" y="${bar.y0}" width="${BAR}" height="${bar.y1 - bar.y0}" rx="2"/>`;
+  });
+
+  // combined fragments (alt), outer first; each header carries its decision switch
+  frames.forEach(fr => {
+    const dec = decById(fr.d); if (!dec) return;
+    const opt = dec.options.find(o => o.id === fr.o) || {};
+    const X0 = fx0(fr.depth), X1 = fx1(fr.depth);
+    b += `<rect class="frame${fr.depth ? " nested" : ""}" x="${X0}" y="${fr.top}" width="${X1 - X0}" height="${fr.bottom - fr.top}" rx="3"/>`;
+    b += `<path class="frame-tab" d="M${X0} ${fr.top} h46 v13 l-8 8 h-38 z"/>`;
+    b += `<text class="frame-kw" x="${X0 + 10}" y="${fr.top + 15}">alt</text>`;
+    const tx = X0 + 60, ty = fr.top + 7, segH = 24;
+    b += `<path class="dec-diamond" d="M${tx + 8} ${ty + 4} l8 8 l-8 8 l-8 -8 z"/>`;
+    fr.qX = tx + 24; fr.ty = ty;
+    b += `<text class="dec-q${edit ? " ed" : ""}" x="${tx + 24}" y="${ty + 16}"${ed("decq:" + dec.id)}>${esc(dec.question)}</text>`;
+    let sx = tx + 24 + Math.max(60, dec.question.length * 7) + 14;
+    dec.options.forEach((o, i) => {
+      const w = Math.max(92, o.label.length * 7.2 + 44), on = o.id === fr.o, last = i === dec.options.length - 1;
+      fr.optX[o.id] = sx + 32;
+      b += `<g class="dec-opt dec-${o.tone || "neutral"}${on ? " on" : ""}" data-act="choose" data-d="${esc(dec.id)}" data-v="${esc(o.id)}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${esc(dec.question)} ${esc(o.label)}">
+        <path class="dec-bg" d="${segPath(sx, ty, w, segH, i === 0 ? 12 : 0, last ? 12 : 0)}"/>
+        <path class="dec-mark" d="${markPath(o.tone, sx, ty)}"/>
+        <text class="dec-t" x="${sx + 32}" y="${ty + 16}"${ed("opt:" + dec.id + ":" + o.id)}>${esc(o.label)}</text>
+      </g>`;
+      sx += w;
+    });
+    fr.guardX = sx + 16;
+    b += `<text class="guard${edit ? " ed" : ""}" x="${sx + 16}" y="${ty + 16}"${ed("guard:" + dec.id + ":" + fr.o)}>[${esc(opt.guard || opt.label || "")}]</text>`;
+    const others = dec.options.filter(o => o.id !== fr.o);
+    b += `<line class="else-line" x1="${X0}" y1="${fr.elseY}" x2="${X1}" y2="${fr.elseY}"/>`;
+    if (others.length) {
+      b += `<text class="else-txt" x="${X0 + 12}" y="${fr.elseY + 22}">[else: ${esc(others.map(o => o.guard || o.label).join(" / "))}]  hidden</text>`;
+      let bx = X1 - 10;
+      others.slice().reverse().forEach(o => {
+        const w = o.label.length * 6.6 + 56; bx -= w;
+        b += `<g class="switch" data-act="choose" data-d="${esc(dec.id)}" data-v="${esc(o.id)}" role="button" tabindex="0" aria-label="Show ${esc(o.guard || o.label)} branch">
+          <rect class="sw-bg" x="${bx}" y="${fr.elseY + 7}" width="${w}" height="22" rx="11"/>
+          <text class="sw-t" x="${bx + w / 2}" y="${fr.elseY + 22}" text-anchor="middle">Show ${esc(o.label.toLowerCase())}</text>
+        </g>`;
+        bx -= 8;
+      });
+    }
+  });
+
+  // items and messages
+  let gotoNo = 0;
+  VIS.forEach(m => {
+    const isSel = sel && m.id === sel.id;
+    const dragRow = edit && isSel ? ` data-drag="reorder"` : "";
+    if (m.kind === "divider") {
+      m._tx = 16; m._ty = m._top + 48; m._align = "left";
+      b += `<g class="item divider${isSel ? " is-sel" : ""}${dragRow ? " is-drag" : ""}" data-msg="${m.id}"${dragRow} tabindex="0" role="button" aria-label="Flow ${m._flow}: ${esc(m.title)}">
+        <rect class="div-band" x="0" y="${m._top + 8}" width="${W}" height="${DIV_H - 14}" rx="8"/>
+        <text class="div-k" x="16" y="${m._top + 27}">Flow ${m._flow}</text>
+        <text class="div-t${edit ? " ed" : ""}" x="16" y="${m._top + 48}"${ed("title:" + m.id)}>${esc(m.title)}</text>
+        ${m.note ? `<text class="div-n" x="${16 + Math.min(m.title.length * 9.4 + 24, 420)}" y="${m._top + 48}">${esc(m.note.length > 110 ? m.note.slice(0, 108) + "…" : m.note)}</text>` : ""}
+      </g>`;
+      return;
+    }
+    let cls = (isMsg(m) ? "msg" : "msg item " + m.kind) + (isSel ? " is-sel" : "") + (selIds.has(m.id) && !isSel ? " is-pair" : "") + (dragRow ? " is-drag" : "");
+    if (dim && !involves(m, f)) cls += " is-dim";
+    if (m.kind === "end") {
+      const X = cxOf(m.at), lastLane = pIndex[m.at] === n - 1;
+      m._tx = lastLane ? X - 18 : X + 18; m._ty = m._y + 5; m._align = lastLane ? "right" : "left";
+      b += `<g class="${cls}" style="${pc(m.at)}" data-msg="${m.id}"${dragRow} tabindex="0" role="button" aria-label="End: ${esc(m.title)}">
+        <rect class="hit" x="${edit ? X - 160 : 0}" y="${m._top + 4}" width="${edit ? 320 : W}" height="${m._h - 8}"/>
+        <circle class="end-o" cx="${X}" cy="${m._y}" r="10"/><circle class="end-i" cx="${X}" cy="${m._y}" r="5.5"/>
+        <text class="end-t${edit ? " ed" : ""}" x="${m._tx}" y="${m._ty}" text-anchor="${lastLane ? "end" : "start"}"${ed("title:" + m.id)}><tspan class="end-k">END </tspan>${esc(m.title)}</text>
+      </g>`;
+      return;
+    }
+    if (m.kind === "goto") {
+      const X = cxOf(m.at), t = byId[m.target], shown = t && t._y != null && t._y < m._y;
+      const rail = 6 + (gotoNo++ % 3) * 5, yy = m._y;
+      const label = !t ? "pick a step to go back to" : shown ? `back to step ${t._n}` : "back to a step in a hidden branch";
+      const path = shown ? `M${X - 8} ${yy} H${rail} V${t._y} H${SX - 15}` : `M${X - 8} ${yy} H${rail} V${yy - 22}`;
+      m._tx = (rail + X) / 2; m._ty = yy - 8; m._align = "center";
+      b += `<g class="${cls}" style="${pc(m.at)}" data-msg="${m.id}"${dragRow} tabindex="0" role="button" aria-label="Go back: ${esc(m.title)}, ${esc(label)}">
+        <rect class="hit" x="${edit ? Math.min(rail, X) - 6 : 0}" y="${m._top + 4}" width="${edit ? Math.abs(X - rail) + 24 : W}" height="${m._h - 8}"/>
+        <path class="goto-p" d="${path}"/>
+        ${shown ? `<path class="goto-h" d="M${SX - 13} ${t._y} l-9 -5 v10 z"/>` : ""}
+        <circle class="goto-o" cx="${X}" cy="${yy}" r="6"/>
+        <text class="goto-t${edit ? " ed" : ""}" x="${m._tx}" y="${m._ty}" text-anchor="middle"${ed("title:" + m.id)}>↺ ${esc(m.title)}</text>
+        <text class="goto-s" x="${m._tx}" y="${yy + 16}" text-anchor="middle">${esc(label)}</text>
+      </g>`;
+      return;
+    }
+    const toRight = pIndex[m.to] > pIndex[m.from];
+    const yy = m._y;
+    const x1 = edge(m.from, yy, toRight), tip = edge(m.to, yy, !toRight);
+    const dir = toRight ? 1 : -1;
+    const filled = m.kind === "request";
+    const hx = tip - dir * 10;
+    const lineEnd = filled ? hx + dir * 1 : tip - dir * 1;
+    const mx = (cxOf(m.from) + cxOf(m.to)) / 2;
+    const head = filled
+      ? `<path class="a-head fill" d="M${tip} ${yy} L${hx} ${yy - 5} L${hx} ${yy + 5} Z"/>`
+      : `<path class="a-head open" d="M${hx} ${yy - 5.5} L${tip} ${yy} L${hx} ${yy + 5.5}"/>`;
+    const tag = m.webhook && m.kind === "request" ? `<tspan class="tag">WEBHOOK </tspan>` : m.ui ? `<tspan class="tag-ui">UI </tspan>` : m.kind === "async" ? `<tspan class="tag-async">ASYNC </tspan>` : "";
+    const ept = epText(m) || (edit ? "add endpoint" : "");
+    const warn = edit && m.kind === "request" && !pairOf(m) ? `<tspan class="tag-warn"> · no response</tspan>` : "";
+    const hit = edit
+      ? `<rect class="hit" x="${Math.min(x1, tip) - 14}" y="${m._top + 6}" width="${Math.abs(tip - x1) + 28}" height="${ROW - 12}"/>`
+      : `<rect class="hit" x="0" y="${m._top}" width="${W}" height="${ROW}"/>`;
+    b += `<g class="${cls}" style="${pc(m.from)}" data-msg="${m.id}"${dragRow} tabindex="0" role="button" aria-label="Step ${m._n}: ${esc(m.title)}">
+      ${hit}
+      <circle class="stepc${edit ? " grab" : ""}" cx="${SX}" cy="${yy}" r="11"${edit ? ` data-drag="reorder" data-msg="${m.id}"` : ""}/>
+      <text class="stepn" x="${SX}" y="${yy + 3.5}" text-anchor="middle">${m._n}</text>
+      <line class="a-line${m.kind === "response" ? " dash" : ""}" x1="${x1}" y1="${yy}" x2="${lineEnd}" y2="${yy}"/>
+      ${head}
+      <text class="t-title${edit ? " ed" : ""}" x="${mx}" y="${yy - 9}" text-anchor="middle"${ed("title:" + m.id)}>${esc(m.title)}</text>
+      <text class="t-ep${edit ? " ed" : ""}" x="${mx}" y="${yy + 17}" text-anchor="middle"${ed("ep:" + m.id)}>${tag}${esc(ept)}${warn}</text>
+      ${edit && isSel ? `<circle class="handle" cx="${x1}" cy="${yy}" r="6" data-drag="end" data-end="from" data-msg="${m.id}"/><circle class="handle" style="${pc(m.to)}" cx="${tip}" cy="${yy}" r="6" data-drag="end" data-end="to" data-msg="${m.id}"/>` : ""}
+    </g>`;
+  });
+  b += `<g id="ghostG"></g>`;
+  $("bodyG").innerHTML = b;
+  applyView();
+}
+/* ================= Pan & zoom ================= */
+const view = { s: 1, x: 16, y: 0 };
+const MIN_S = 0.35, MAX_S = 2.5;
+function vpSize() { const r = svg.getBoundingClientRect(); return { w: r.width, h: r.height }; }
+function clampView() {
+  const { w, h } = vpSize();
+  const cw = W * view.s, ch = H * view.s, bodyH = h - HEAD_H * view.s;
+  const ax = 16, bx = w - cw - 16, ay = 0, by = bodyH - ch;
+  view.x = Math.min(Math.max(view.x, Math.min(ax, bx)), Math.max(ax, bx));
+  view.y = Math.min(Math.max(view.y, Math.min(ay, by)), Math.max(ay, by));
+}
+function applyView() {
+  clampView();
+  const hh = HEAD_H * view.s;
+  $("bodyG").setAttribute("transform", `translate(${view.x} ${view.y + hh}) scale(${view.s})`);
+  $("headG").setAttribute("transform", `translate(${view.x} 0) scale(${view.s})`);
+  $("hbg").setAttribute("height", hh);
+  $("hline").setAttribute("y1", hh); $("hline").setAttribute("y2", hh);
+  $("pct").textContent = Math.round(view.s * 100) + "%";
+  placeTool();
+  schedulePlace();
+}
+function zoomAt(factor, px, py) {
+  const s2 = Math.min(MAX_S, Math.max(MIN_S, view.s * factor));
+  const cx = (px - view.x) / view.s, cy = (py - view.y - HEAD_H * view.s) / view.s;
+  view.s = s2; view.x = px - cx * s2; view.y = py - HEAD_H * s2 - cy * s2;
+  applyView();
+}
+function zoomCenter(factor) { const { w, h } = vpSize(); zoomAt(factor, w / 2, h / 2); }
+function fit() {
+  const { w } = vpSize();
+  view.s = Math.min(1.15, Math.max(MIN_S, (w - 32) / W));
+  view.x = (w - W * view.s) / 2; view.y = 0;
+  applyView();
+}
+let anim = 0;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function panTo(ty) {
+  cancelAnimationFrame(anim);
+  if (reduced) { view.y = ty; applyView(); return; }
+  const y0 = view.y, t0 = performance.now();
+  const tick = t => { const k = Math.min(1, Math.max(0, ((t || t0 + 240) - t0) / 240)), e = 1 - Math.pow(1 - k, 3); view.y = y0 + (ty - y0) * e; applyView(); if (k < 1) anim = requestAnimationFrame(tick); };
+  anim = requestAnimationFrame(tick);
+}
+function revealSel() {
+  const m = state.sel && byId[state.sel]; if (!m || m._top == null) return;
+  const { h } = vpSize(); const hh = HEAD_H * view.s;
+  const p = pairOf(m), t = m.kind === "goto" && byId[m.target] && byId[m.target]._top != null ? byId[m.target] : null;
+  const ys = [m._top, m._top + m._h]; if (p) ys.push(p._top, p._top + p._h);
+  const top = Math.min(...ys) * view.s + view.y + hh, bot = Math.max(...ys) * view.s + view.y + hh;
+  if (top >= hh + 8 && bot <= h - 56) return;
+  const span = bot - top, avail = h - hh - 64;
+  const anchorTop = span < avail ? (hh + (avail - span) / 2) : hh + 16;
+  panTo(view.y + (anchorTop - top));
+}
+/* ================= Editing: gestures on the diagram ================= */
+function toDiag(e) { const r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left - view.x) / view.s, y: (e.clientY - r.top - view.y - HEAD_H * view.s) / view.s }; }
+function laneAt(x) {
+  let best = null, bd = Infinity;
+  FLOW.participants.forEach(p => { const d = Math.abs(cxOf(p.id) - x); if (d < bd) { bd = d; best = p.id; } });
+  return bd <= LANE / 2 ? best : null;
+}
+function slotAt(dy, exclude) {
+  const ex = exclude instanceof Set ? exclude : new Set([exclude]);
+  const rows = VIS.filter(m => !ex.has(m.id));
+  let k = rows.findIndex(m => m._y > dy); if (k < 0) k = rows.length;
+  const above = rows[k - 1], below = rows[k];
+  const lineY = above ? above._top + above._h : below ? below._top : (LAYOUT.addTop != null ? LAYOUT.addTop : 20);
+  return { above, below, lineY };
+}
+function inheritContext(msg, slot) {
+  const a = slot.above, b = slot.below;
+  if (msg.kind === "divider") { delete msg.alt; msg.section = ""; return; }
+  const pa = a && a.kind !== "divider" ? pathOf(a.alt) : null, pb = b && b.kind !== "divider" ? pathOf(b.alt) : null;
+  let k = 0;
+  if (pa && pb) while (k < pa.length && k < pb.length && pa[k].d === pb[k].d && pa[k].o === pb[k].o) k++;
+  if (k > 0) msg.alt = { ...pa[k - 1] }; else delete msg.alt;
+  if (pa && k === pa.length) msg.section = a.section;
+  else if (pb && k === pb.length) msg.section = b.section;
+  else if (pa) msg.section = pb ? b.section : (a.section || "Next steps");
+  else msg.section = pb ? b.section : "Flow";
+}
+function insertAt(msg, slot) {
+  const L = FLOW.messages, { above, below } = slot;
+  let idx = below ? L.indexOf(below) : above ? L.indexOf(above) + 1 : L.length;
+  const depth = pathOf(msg.alt).length;
+  // keep a decision's branches together: step outside the whole block, not between its hidden branches
+  const bd = depthAt(below, depth), ad = depthAt(above, depth);
+  if (bd) { while (idx > 0 && depthAt(L[idx - 1], depth) === bd) idx--; }
+  else if (ad) { while (idx < L.length && depthAt(L[idx], depth) === ad) idx++; }
+  L.splice(idx, 0, msg);
+}
+function newMessage(from, to, kind = "request") {
+  return { id: uniqueId("n"), section: "", kind, from, to, title: kind === "async" ? "New message" : "New request", method: kind === "async" ? "" : "POST", path: kind === "async" ? "" : "/path", headers: {}, body: {}, note: "" };
+}
+
+const autoOn = () => !(FLOW.settings && FLOW.settings.autoResponse === false);
+const responsesOf = q => FLOW.messages.filter(x => x.kind === "response" && x.pair === q.id);
+function makeResponse(q) {
+  const r = { id: uniqueId("n"), section: q.section, kind: "response", from: q.to, to: q.from,
+    title: q.webhook ? "Acknowledge" : "Response", status: "200 OK", path: q.webhook ? "ack" : "", pair: q.id, headers: {}, body: {}, note: "" };
+  if (q.alt) r.alt = { ...q.alt };
+  return r;
+}
+/* Adds the paired response straight after a new sync request (when the setting is on). Returns it. */
+function autoPair(q) {
+  if (!autoOn() || q.kind !== "request" || responsesOf(q).length) return null;
+  const r = makeResponse(q); byId[r.id] = r;
+  FLOW.messages.splice(FLOW.messages.indexOf(q) + 1, 0, r);
+  return r;
+}
+/* A sync request and its responses always point opposite ways: change one end, the other follows. */
+function syncPair(m) {
+  let q = m;
+  if (m.kind === "response") {
+    q = byId[m.pair];
+    if (!q || q.kind !== "request") return;
+    q.from = m.to; q.to = m.from;
+  }
+  if (q.kind !== "request") return;
+  responsesOf(q).forEach(r => { r.from = q.to; r.to = q.from; });
+}
+/* A sync request drags with everything up to its response; anything else drags alone. */
+function blockOf(m) {
+  const r = m.kind === "request" ? pairOf(m) : null;
+  if (!r) return [m];
+  const L = FLOW.messages, a = L.indexOf(m), b = L.indexOf(r);
+  return b > a ? L.slice(a, b + 1) : [m];
+}
+
+function newItem(kind, at) {
+  const base = { id: uniqueId("n"), kind, title: kind === "divider" ? "New flow" : kind === "end" ? "End" : "Go back", note: "" };
+  if (kind !== "divider") base.at = at || (FLOW.participants[0] && FLOW.participants[0].id);
+  return base;
+}
+function defaultTarget(item, beforeIdx) {
+  const prior = VIS.filter(m => isMsg(m) && FLOW.messages.indexOf(m) < beforeIdx);
+  const own = prior.filter(m => m.from === item.at && m.kind !== "response");
+  return (own[own.length - 1] || prior[0] || {}).id;
+}
+/* Insert a new step, end, go-back or divider after the selected one, in its section and branch. */
+function opAddAfter(kind) {
+  const cur = state.sel && byId[state.sel];
+  if (kind === "request" && cur) return opInsertBelow();
+  const after = cur ? (cur.kind === "request" && pairOf(cur) ? pairOf(cur) : cur) : VIS[VIS.length - 1];
+  const at = cur ? (isMsg(cur) ? cur.to : cur.at) : null;
+  const item = kind === "request" ? newMessage(FLOW.participants[0].id, (FLOW.participants[1] || FLOW.participants[0]).id) : newItem(kind, at);
+  const slot = { above: after, below: after ? VIS[VIS.indexOf(after) + 1] : VIS[0] };
+  if (kind === "divider") { slot.below = undefined; let i = VIS.indexOf(after) + 1; while (VIS[i] && VIS[i].kind !== "divider") i++; slot.above = VIS[i - 1]; slot.below = VIS[i]; }
+  if (after && kind !== "divider") { item.section = after.kind === "divider" ? "" : after.section; if (after.alt) item.alt = { ...after.alt }; insertAt(item, slot); }
+  else { inheritContext(item, slot); insertAt(item, slot); }
+  if (item.kind === "goto") item.target = defaultTarget(item, FLOW.messages.indexOf(item));
+  if (kind === "request") autoPair(item);
+  state.sel = item.id; state.focus = null; state.addMenu = false; commit(); render(); revealSel();
+  startInline("title:" + item.id);
+}
+function startGesture(e, el) {
+  gest = { kind: el.dataset.drag, lane: el.dataset.lane, id: el.dataset.msg || el.dataset.p, end: el.dataset.end,
+    x0: e.clientX, y0: e.clientY, active: false, pointerId: e.pointerId, start: toDiag(e), alone: e.altKey };
+  if (gest.kind === "reorder") { const m = byId[gest.id]; gest.block = m ? (gest.alone ? [m] : blockOf(m)) : []; gest.ex = new Set(gest.block.map(x => x.id)); }
+}
+function ghostArrow(x1, x2, y, color) {
+  const dir = x2 >= x1 ? 1 : -1;
+  return `<g style="${color}"><line class="ghost-a" x1="${x1}" y1="${y}" x2="${x2 - dir * 8}" y2="${y}"/><path class="ghost-h" d="M${x2} ${y} L${x2 - dir * 10} ${y - 5} L${x2 - dir * 10} ${y + 5} Z"/></g>`;
+}
+function insLine(y) {
+  const w = G + LANE * FLOW.participants.length;
+  return `<line class="ins-line" x1="${G - 14}" x2="${w}" y1="${y}" y2="${y}"/><circle class="ins-dot" cx="${G - 14}" cy="${y}" r="4"/>`;
+}
+function drawGhost(e) {
+  const d = toDiag(e), g = $("ghostG"), gh = $("ghostH");
+  let s = "", sh = "";
+  if (gest.kind === "lane") {
+    const from = gest.lane, to = laneAt(d.x), slot = slotAt(gest.start.y);
+    const ok = to && to !== from;
+    s += insLine(slot.lineY);
+    if (ok) s += `<line class="ghost-target" style="${pc(to)}" x1="${cxOf(to)}" y1="0" x2="${cxOf(to)}" y2="${H}"/>`;
+    s += ghostArrow(cxOf(from), ok ? cxOf(to) : d.x, slot.lineY, pc(from));
+    if (ok) s += `<text class="ghost-t" x="${(cxOf(from) + cxOf(to)) / 2}" y="${slot.lineY - 10}" text-anchor="middle">${esc(pById[from].name)} → ${esc(pById[to].name)}</text>`;
+  } else if (gest.kind === "reorder") {
+    const slot = slotAt(d.y, gest.ex), blk = gest.block, m = byId[gest.id], last = blk[blk.length - 1];
+    s += insLine(slot.lineY);
+    s += `<text class="ghost-t" x="${G + 4}" y="${slot.lineY - 8}">${blk.length > 1 ? `Move steps ${m._n}–${last._n} here` : `Move step ${m._n} here`}</text>`;
+  } else if (gest.kind === "end") {
+    const m = byId[gest.id], fixed = gest.end === "from" ? m.to : m.from, to = laneAt(d.x), ok = to && to !== fixed;
+    if (ok) s += `<line class="ghost-target" style="${pc(to)}" x1="${cxOf(to)}" y1="0" x2="${cxOf(to)}" y2="${H}"/>`;
+    const tip = ok ? cxOf(to) : d.x;
+    s += gest.end === "to" ? ghostArrow(cxOf(fixed), tip, m._y, pc(m.from)) : ghostArrow(tip, cxOf(fixed), m._y, pc(ok ? to : m.from));
+  } else if (gest.kind === "pmove") {
+    const n = FLOW.participants.length, k = Math.min(n - 1, Math.max(0, Math.floor((d.x - G) / LANE)));
+    const p = pById[gest.id], bw = LANE - 44;
+    sh += `<rect class="ghost-box" style="${pc(p.id)}" x="${G + LANE * (k + 0.5) - bw / 2}" y="30" width="${bw}" height="52" rx="9"/>`;
+    sh += `<text class="ghost-t" x="${G + LANE * (k + 0.5)}" y="61" text-anchor="middle">${esc(p.name)}</text>`;
+  }
+  g.innerHTML = s; gh.innerHTML = sh;
+}
+function finishGesture(e) {
+  const d = toDiag(e);
+  $("ghostG").innerHTML = ""; $("ghostH").innerHTML = "";
+  if (gest.kind === "lane") {
+    const from = gest.lane, to = laneAt(d.x);
+    if (!to || to === from) { toast("Drop on a different participant's lifeline to add a message."); return; }
+    const slot = slotAt(gest.start.y), m = newMessage(from, to);
+    inheritContext(m, slot); insertAt(m, slot);
+    const r = autoPair(m);
+    state.sel = m.id; state.focus = null; commit(); render();
+    startInline("title:" + m.id, r ? "title:" + r.id : null);
+  } else if (gest.kind === "reorder") {
+    const m = byId[gest.id], blk = gest.block, last = blk[blk.length - 1], slot = slotAt(d.y, gest.ex);
+    if (slot.above === VIS[VIS.indexOf(m) - 1] && slot.below === VIS[VIS.indexOf(last) + 1]) return;
+    const oldSec = m.section, oldAlt = altKey(m);
+    blk.forEach(x => FLOW.messages.splice(FLOW.messages.indexOf(x), 1));
+    inheritContext(m, slot); insertAt(m, slot);
+    let at = FLOW.messages.indexOf(m);
+    blk.slice(1).forEach(x => {
+      if (x.section === oldSec && altKey(x) === oldAlt) { x.section = m.section; if (m.alt) x.alt = { ...m.alt }; else delete x.alt; }
+      FLOW.messages.splice(++at, 0, x);
+    });
+    state.sel = m.id; commit(); render();
+  } else if (gest.kind === "end") {
+    const m = byId[gest.id], to = laneAt(d.x), fixed = gest.end === "from" ? m.to : m.from;
+    if (!to || to === fixed || to === m[gest.end]) return;
+    m[gest.end] = to; syncPair(m); commit(); render();
+  } else if (gest.kind === "pmove") {
+    const P = FLOW.participants, p = pById[gest.id], k = Math.min(P.length - 1, Math.max(0, Math.floor((d.x - G) / LANE)));
+    const i = P.indexOf(p); if (i === k) return;
+    P.splice(i, 1); P.splice(k, 0, p); state.focus = p.id; commit(); render();
+  }
+}
+
+/* ================= Editing: operations ================= */
+function opKind(v) {
+  const m = byId[state.sel]; if (!m || !KIND[v] || m.kind === v) return;
+  const was = m.kind;
+  m.kind = v;
+  let note = "";
+  if (was === "request" && v !== "request") {
+    const rs = responsesOf(m);
+    if (rs.length) { FLOW.messages = FLOW.messages.filter(x => !rs.includes(x)); note = rs.length > 1 ? "Removed its responses" : "Removed its response"; }
+  }
+  if (v !== "response") delete m.pair;
+  if (v === "request") { if (autoPair(m)) note = "Added a response"; }
+  else if (v === "response") {
+    const L = FLOW.messages, i = L.indexOf(m);
+    for (let j = i - 1; j >= 0; j--) { const q = L[j]; if (q.kind === "request" && q.from === m.to && q.to === m.from && !L.some(x => x !== m && x.kind === "response" && x.pair === q.id)) { m.pair = q.id; break; } }
+    if (!m.status) m.status = "200 OK";
+  }
+  commit(); render();
+  if (note) toast(note + ".", "Undo", undo);
+}
+function opFlip() { const m = byId[state.sel]; if (!m) return; [m.from, m.to] = [m.to, m.from]; syncPair(m); commit(); render(); }
+function opAddResponse() {
+  const q = byId[state.sel]; if (!q || q.kind !== "request") return;
+  const r = makeResponse(q);
+  FLOW.messages.splice(FLOW.messages.indexOf(q) + 1, 0, r);
+  state.sel = r.id; commit(); render(); startInline("title:" + r.id);
+}
+function opInsertBelow() {
+  const m = byId[state.sel]; if (!m) return;
+  const nm = newMessage(m.from, m.to);
+  nm.section = m.section; if (m.alt) nm.alt = { ...m.alt };
+  const after = m.kind === "request" && pairOf(m) ? pairOf(m) : m;
+  FLOW.messages.splice(FLOW.messages.indexOf(after) + 1, 0, nm);
+  const r = autoPair(nm);
+  state.sel = nm.id; state.addMenu = false; commit(); render(); startInline("title:" + nm.id, r ? "title:" + r.id : null);
+}
+function opMove(dir) {
+  const m = byId[state.sel]; if (!m) return;
+  const i = VIS.indexOf(m), other = VIS[i + dir]; if (!other) return;
+  if (other.section !== m.section || altKey(other) !== altKey(m)) {
+    // crossing a section or branch boundary: join the neighbour's group first
+    m.section = other.section; if (other.alt) m.alt = { ...other.alt }; else delete m.alt;
+  } else {
+    const L = FLOW.messages; L.splice(L.indexOf(m), 1);
+    const j = L.indexOf(other); L.splice(dir < 0 ? j : j + 1, 0, m);
+  }
+  commit(); render(); revealSel();
+}
+function opDuplicate() {
+  const m = byId[state.sel]; if (!m) return;
+  const c = JSON.parse(JSON.stringify(m, (k, v) => (k && k[0] === "_") ? undefined : v));
+  c.id = uniqueId("n"); c.title = m.title + " (copy)";
+  const r = m.kind === "request" ? pairOf(m) : null;
+  if (r) {
+    const rc = JSON.parse(JSON.stringify(r, (k, v) => (k && k[0] === "_") ? undefined : v));
+    rc.id = uniqueId("n") + "r"; rc.pair = c.id;
+    const at = FLOW.messages.indexOf(r) + 1;
+    FLOW.messages.splice(at, 0, c, rc);
+  } else FLOW.messages.splice(FLOW.messages.indexOf(m) + 1, 0, c);
+  state.sel = c.id; commit(); render();
+}
+function opDelete() {
+  if (state.sel && byId[state.sel]) {
+    const m = byId[state.sel], rs = m.kind === "request" ? responsesOf(m) : [];
+    FLOW.messages = FLOW.messages.filter(x => x !== m && !rs.includes(x));
+    FLOW.messages.forEach(x => { if (x.kind === "goto" && x.target === m.id) delete x.target; });
+    state.sel = null; commit(); render();
+    toast(`Deleted "${m.title}"${rs.length ? (rs.length > 1 ? ` and its ${rs.length} responses` : " and its response") : ""}`, "Undo", undo);
+  } else if (state.focus && pById[state.focus]) {
+    const p = pById[state.focus], cnt = FLOW.messages.filter(m => involves(m, p.id)).length;
+    FLOW.participants = FLOW.participants.filter(x => x !== p);
+    FLOW.messages = FLOW.messages.filter(m => !involves(m, p.id));
+    state.focus = null; commit(); render();
+    toast(`Deleted ${p.name}${cnt ? ` and ${cnt} step${cnt > 1 ? "s" : ""}` : ""}`, "Undo", undo);
+  }
+}
+function opPMove(dir) {
+  const P = FLOW.participants, p = pById[state.focus]; if (!p) return;
+  const i = P.indexOf(p), j = i + dir; if (j < 0 || j >= P.length) return;
+  [P[i], P[j]] = [P[j], P[i]]; commit(); render();
+}
+function opAddParticipant() {
+  const used = new Set(FLOW.participants.map(p => p.color));
+  const color = COLOR_NAMES.find(c => !used.has(c)) || COLOR_NAMES[FLOW.participants.length % COLOR_NAMES.length];
+  const p = { id: uniqueId("p"), name: "New participant", sub: "", role: "", desc: "", color, checklist: [] };
+  FLOW.participants.push(p); state.focus = p.id; state.sel = null; commit(); render();
+  const { w } = vpSize(); if (view.x + W * view.s > w) { view.x = w - W * view.s - 16; applyView(); }
+  startInline("pname:" + p.id);
+}
+function renameSectionRun(firstId, v) {
+  const L = FLOW.messages, m = byId[firstId]; if (!m) return;
+  const old = m.section; let i = L.indexOf(m);
+  while (i < L.length && L[i].section === old) { L[i].section = v; i++; }
+}
+function setEp(m, v) {
+  if (!v) { delete m.ep; return; }
+  if (m.kind !== "response") {
+    const mm = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\S.*)$/.exec(v);
+    if (mm) { m.method = mm[1]; m.path = mm[2]; delete m.ep; return; }
+  }
+  m.ep = v;
+}
+
+/* ================= Editing: inline text on the diagram ================= */
+function startInline(key, next) {
+  if (state.mode !== "edit") return;
+  const [k, a, b] = key.split(":");
+  let val, cx, cy, w, align = "center", apply, inBody = true;
+  if (k === "title" && byId[a] && !isMsg(byId[a])) {
+    const m = byId[a]; if (m._y == null) return;
+    cx = m._tx; cy = m._ty - 4; w = 300; align = m._align || "left"; val = m.title;
+    apply = v => { if (v) m.title = v; };
+  } else if (k === "title" || k === "ep") {
+    const m = byId[a]; if (!m || m._y == null) return;
+    cx = (cxOf(m.from) + cxOf(m.to)) / 2; cy = k === "title" ? m._y - 13 : m._y + 13;
+    w = Math.max(Math.abs(cxOf(m.to) - cxOf(m.from)) - 24, 200);
+    val = k === "title" ? m.title : epText(m);
+    apply = v => { if (k === "title") { if (v) m.title = v; } else setEp(m, v); };
+  } else if (k === "pname" || k === "psub") {
+    const p = pById[a]; if (!p) return;
+    inBody = false; cx = cxOf(a); cy = k === "pname" ? 48 : 65; w = LANE - 52;
+    val = k === "pname" ? p.name : (p.sub || "");
+    apply = v => { if (k === "pname") { if (v) p.name = v; } else p.sub = v; };
+  } else if (k === "group") {
+    const g = FLOW.groups.find(x => x.id === a), pos = LAYOUT.groups[a]; if (!g || !pos) return;
+    inBody = false; cx = pos.cx; cy = 17; w = 260; val = g.label;
+    apply = v => { if (v) g.label = v; };
+  } else if (k === "section") {
+    const sc = LAYOUT.secs.find(x => x.first === a), m = byId[a]; if (!sc || !m) return;
+    cx = sc.lx; cy = sc.ly - 4; w = 280; align = "left"; val = m.section;
+    apply = v => renameSectionRun(a, v);
+  } else if (k === "decq" || k === "opt" || k === "guard") {
+    const dec = decById(a), fr = LAYOUT.frames.find(x => x.d === a); if (!dec || !fr) return;
+    align = "left"; cy = fr.ty + 12;
+    if (k === "decq") { cx = fr.qX; w = 170; val = dec.question; apply = v => { if (v) dec.question = v; }; }
+    else {
+      const o = dec.options.find(x => x.id === b); if (!o) return;
+      if (k === "opt") { cx = fr.optX[b]; w = 130; val = o.label; apply = v => { if (v) o.label = v; }; }
+      else { cx = fr.guardX; w = 220; val = o.guard || ""; apply = v => { o.guard = v.replace(/^\[|\]$/g, "").trim(); }; }
+    }
+  } else return;
+  const s = view.s, hh = HEAD_H * s;
+  const sx = view.x + cx * s, sy = (inBody ? view.y + hh : 0) + cy * s;
+  const el = $("inline"), hpx = Math.max(26, 24 * s), wpx = w * s;
+  el.style.width = wpx + "px"; el.style.height = hpx + "px"; el.style.fontSize = Math.max(12, 12.5 * s) + "px";
+  el.style.left = (align === "center" ? sx - wpx / 2 : align === "right" ? sx - wpx + 6 : sx - 6) + "px";
+  el.style.top = (sy - hpx / 2) + "px"; el.style.textAlign = align;
+  el.value = val; el.placeholder = next ? "Tab: name the response" : ""; el.title = next ? "Enter to save · Tab to name the response" : "Enter to save · Esc to cancel";
+  el.hidden = false; el.focus(); el.select();
+  inlineEd = { apply, orig: val, next: next || null };
+}
+function finishInline(save, goNext) {
+  if (!inlineEd) return;
+  const ed = inlineEd, el = $("inline"), v = el.value.trim();
+  inlineEd = null; el.hidden = true;
+  if (save && v !== ed.orig) { ed.apply(v); commit(); }
+  if (goNext && ed.next) { const id = ed.next.split(":")[1]; if (byId[id]) state.sel = id; }
+  render();
+  if (goNext && ed.next) startInline(ed.next);
+}
+$("inline").addEventListener("keydown", e => {
+  e.stopPropagation();
+  if (e.key === "Enter") { e.preventDefault(); finishInline(true); }
+  else if (e.key === "Tab" && inlineEd && inlineEd.next && !e.shiftKey) { e.preventDefault(); finishInline(true, true); }
+  else if (e.key === "Escape") { e.preventDefault(); finishInline(false); }
+});
+$("inline").addEventListener("blur", () => finishInline(true));
+
+/* ================= Floating toolbar ================= */
+const ICON = {
+  flip: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5h11M10.5 2l3 3-3 3M13.5 11h-11M5.5 8l-3 3 3 3"/></svg>`,
+  plus: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>`,
+  up: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M4 7l4-4 4 4"/></svg>`,
+  down: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M4 9l4 4 4-4"/></svg>`,
+  left: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M7 4L3 8l4 4"/></svg>`,
+  right: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>`,
+  dup: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>`,
+  trash: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/></svg>`,
+  pen: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg>`
+};
+const tb = (act, title, icon, cls = "") => `<button type="button" class="tb ${cls}" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}">${icon}</button>`;
+function renderTool() {
+  const el = $("etool");
+  if (state.mode !== "edit") { el.hidden = true; return; }
+  const m = state.sel && byId[state.sel];
+  let html = "";
+  const addMenu = state.addMenu ? `<span class="sep"></span><span class="addmenu">Add below:
+      <button type="button" class="tb-txt" data-act="add-after" data-v="request">Step</button>
+      <button type="button" class="tb-txt" data-act="add-after" data-v="end">End</button>
+      <button type="button" class="tb-txt" data-act="add-after" data-v="goto">Go back</button>
+      <button type="button" class="tb-txt" data-act="add-after" data-v="divider">New flow</button></span>` : "";
+  const common = `${tb("add-menu", "Add below…", ICON.plus, state.addMenu ? "on" : "")}
+      ${tb("move-up", "Move up (Alt+↑)", ICON.up)}${tb("move-down", "Move down (Alt+↓)", ICON.down)}
+      ${m && m.kind !== "divider" ? tb("duplicate", "Duplicate (Ctrl+D)", ICON.dup) : ""}${tb("delete", "Delete (Del)", ICON.trash, "danger")}`;
+  if (m && m._y != null && isMsg(m)) {
+    html = `<div class="seg mini" role="group" aria-label="Message type">${MSG_KINDS.map(k => `<button type="button" data-act="kind" data-v="${k}" class="${m.kind === k ? "on" : ""}" title="${KIND[k].label}">${KIND[k].short}</button>`).join("")}</div>
+      <span class="sep"></span>
+      ${tb("flip", "Swap direction", ICON.flip)}
+      ${m.kind === "request" && !pairOf(m) ? `<button type="button" class="tb-txt" data-act="add-response" title="Add the response arrow">+ Response</button>` : ""}
+      ${common}${addMenu}`;
+    el.dataset.for = "msg";
+  } else if (m && m._y != null) {
+    html = `<span class="tb-label">${esc(KIND[m.kind].label)}</span><span class="sep"></span>${common}${addMenu}`;
+    el.dataset.for = "msg";
+  } else if (state.focus && pById[state.focus]) {
+    html = `${tb("p-left", "Move left", ICON.left)}${tb("p-right", "Move right", ICON.right)}${tb("rename", "Rename (Enter)", ICON.pen)}${tb("p-delete", "Delete participant (Del)", ICON.trash, "danger")}`;
+    el.dataset.for = "p";
+  }
+  el.innerHTML = html; el.hidden = !html;
+  placeTool();
+}
+function placeTool() {
+  const el = $("etool"); if (!el || el.hidden) return;
+  const r = svg.getBoundingClientRect(), s = view.s, hh = HEAD_H * s;
+  let x, y;
+  if (el.dataset.for === "msg") {
+    const m = byId[state.sel]; if (!m || m._top == null) { el.style.visibility = "hidden"; return; }
+    const top = view.y + hh + m._top * s;
+    if (top + m._h * s < hh || top > r.height) { el.style.visibility = "hidden"; return; }
+    const cx = isMsg(m) ? (cxOf(m.from) + cxOf(m.to)) / 2 : m.kind === "divider" ? 240 : cxOf(m.at);
+    x = view.x + cx * s; y = top - 38;
+    if (y < hh + 4) y = top + m._h * s + 4;
+  } else {
+    const p = state.focus; if (!pById[p]) { el.style.visibility = "hidden"; return; }
+    x = view.x + cxOf(p) * s; y = hh + 6;
+  }
+  const w = el.offsetWidth || 280;
+  el.style.left = Math.min(Math.max(8, x - w / 2), Math.max(8, r.width - w - 8)) + "px";
+  el.style.top = y + "px"; el.style.visibility = "visible";
+}
+/* ================= Pointer handling (pan, pinch, edit gestures) ================= */
+const ptrs = new Map();
+let drag = null, suppressClick = false, pinch = null;
+const releaseClick = () => setTimeout(() => { suppressClick = false; }, 0);
+svg.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  if (inlineEd) finishInline(true);
+  const dt = state.mode === "edit" && !commentMode && e.target.closest && e.target.closest("[data-drag]");
+  if (dt) { startGesture(e, dt); return; }
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false, id: e.pointerId };
+  if (ptrs.size === 2) { const [a, c] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - c.x, a.y - c.y), s: view.s }; drag = null; }
+});
+svg.addEventListener("pointermove", e => {
+  if (gest && e.pointerId === gest.pointerId) {
+    if (!gest.active) {
+      if (Math.hypot(e.clientX - gest.x0, e.clientY - gest.y0) <= 4) return;
+      gest.active = true; try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+      $("etool").hidden = true; svg.classList.add("grabbing");
+      if (gest.kind === "reorder") gest.ex.forEach(id => { const g = svg.querySelector(`#bodyG [data-msg="${id}"].msg`); if (g) g.style.opacity = ".35"; });
+    }
+    drawGhost(e); return;
+  }
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && ptrs.size === 2) {
+    const [a, c] = [...ptrs.values()], r = svg.getBoundingClientRect();
+    const d = Math.hypot(a.x - c.x, a.y - c.y);
+    zoomAt((pinch.s * d / pinch.d) / view.s, (a.x + c.x) / 2 - r.left, (a.y + c.y) / 2 - r.top);
+    suppressClick = true; return;
+  }
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) > 4) { drag.moved = true; svg.classList.add("grabbing"); try { svg.setPointerCapture(e.pointerId); } catch (_) {} }
+  if (drag.moved) { cancelAnimationFrame(anim); view.x = drag.vx + dx; view.y = drag.vy + dy; applyView(); }
+});
+function endPtr(e) {
+  if (gest && e.pointerId === gest.pointerId) {
+    const g = gest; gest = null;
+    if (g.active) { svg.classList.remove("grabbing"); suppressClick = true; releaseClick(); gest = g; try { finishGesture(e); } finally { gest = null; } if (state.mode === "edit") renderCanvas(); renderTool(); }
+    return;
+  }
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch = null;
+  if (drag && drag.id === e.pointerId) {
+    if (drag.moved) { suppressClick = true; releaseClick(); }
+    drag = null; svg.classList.remove("grabbing");
+  }
+  if (!ptrs.size && suppressClick) releaseClick();
+}
+svg.addEventListener("pointerup", endPtr);
+svg.addEventListener("pointercancel", e => { if (gest && e.pointerId === gest.pointerId) { gest = null; $("ghostG").innerHTML = ""; $("ghostH").innerHTML = ""; renderTool(); return; } endPtr(e); });
+svg.addEventListener("wheel", e => {
+  e.preventDefault();
+  if (inlineEd) finishInline(true);
+  const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+  const r = svg.getBoundingClientRect();
+  if (e.ctrlKey || e.metaKey) { zoomAt(Math.exp(-e.deltaY * k * 0.0025), e.clientX - r.left, e.clientY - r.top); return; }
+  cancelAnimationFrame(anim);
+  if (e.shiftKey && !e.deltaX) view.x -= e.deltaY * k; else { view.x -= e.deltaX * k; view.y -= e.deltaY * k; }
+  applyView();
+}, { passive: false });
+
+/* ================= Payload rendering ================= */
+function hlJSON(obj) {
+  const src = JSON.stringify(obj, null, 2) || "";
+  const re = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\b\d+(?:\.\d+)?\b|[{}\[\],]/g;
+  let out = "", last = 0, m;
+  while ((m = re.exec(src))) {
+    out += esc(src.slice(last, m.index));
+    if (m[1]) out += m[2] ? `<span class="k">${esc(m[1])}</span><span class="p">:</span>` : `<span class="s">${esc(m[1])}</span>`;
+    else if (m[3]) out += `<span class="l">${m[3]}</span>`;
+    else if (/[{}\[\],]/.test(m[0])) out += `<span class="p">${m[0]}</span>`;
+    else out += `<span class="n">${m[0]}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(src.slice(last));
+}
+const fmtOf = m => m.format || (m.body === undefined ? "none" : "json");
+const pairsOf = m => Array.isArray(m.body) ? m.body.filter(x => Array.isArray(x)) : [];
+function bodyText(m) {
+  const f = fmtOf(m);
+  if (f === "form") return pairsOf(m).map(([k, v]) => `${k}=${v}`).join("&\n");
+  if (f === "fields") return pairsOf(m).map(([k, v]) => `${k}: ${v}`).join("\n");
+  if (f === "none") return "";
+  return JSON.stringify(m.body, null, 2);
+}
+function bodyHTML(m) {
+  const f = fmtOf(m);
+  if (f === "none") return `<div class="empty">No body.</div>`;
+  if (f === "fields") return `<div class="kv">${pairsOf(m).map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("")}</div>` +
+    (m.illustrative ? `<div class="illus">Simplified and illustrative. Field contents vary by network and issuer.</div>` : "");
+  if (f === "form") return `<pre class="code">${pairsOf(m).map(([k, v], i) => `${i ? '<span class="p">&amp;</span>' : ""}<span class="k">${esc(k)}</span><span class="p">=</span><span class="s">${esc(v)}</span>`).join("\n")}</pre>`;
+  return `<pre class="code">${hlJSON(m.body)}</pre>`;
+}
+const badges = m => `<span class="badges"><span class="badge b-${m.kind}">${(KIND[m.kind] || KIND.request).short}</span>${m.webhook && m.kind === "request" ? `<span class="badge b-webhook">Webhook</span>` : ""}${m.ui ? `<span class="badge b-ui">UI</span>` : ""}</span>`;
+const dot = id => `<span class="dot" style="${pc(id)}"></span>`;
+
+/* ================= Sidebar: view mode ================= */
+const usedDecisions = () => FLOW.decisions.filter(d => FLOW.messages.some(m => pathOf(m.alt).some(p => p.d === d.id)));
+const shownDecisions = () => usedDecisions().filter(d => !d.parent || (pathOf(d.parent).length && pathOf(d.parent).every(p => state.choice[p.d] === p.o)));
+function legendLine(k) {
+  const head = k === "request" ? `<path class="a-head fill" d="M48 8 L38 3 L38 13 Z"/>` : `<path class="a-head open" d="M38 2.5 L48 8 L38 13.5"/>`;
+  return `<svg width="52" height="16" viewBox="0 0 52 16" aria-hidden="true" style="--pc: var(--fg-2)"><line class="a-line${k === "response" ? " dash" : ""}" x1="2" y1="8" x2="${k === "request" ? 39 : 47}" y2="8"/>${head}</svg>`;
+}
+function sideOverview() {
+  const hooks = VIS.filter(m => m.webhook && m.kind === "request").length, decs = usedDecisions();
+  return `
+    <div><div class="eyebrow">Flow overview</div><h2>${esc(FLOW.title)}</h2></div>
+    ${FLOW.summary ? `<p>${esc(FLOW.summary)}</p>` : ""}
+    ${decs.length ? `<p class="muted">Switch outcomes on the <b>alt</b> frames in the diagram.</p>` : ""}
+    <div class="stats">
+      <div><b>${VIS.length}</b><span>messages</span></div>
+      <div><b>${FLOW.participants.length}</b><span>participants</span></div>
+      <div><b>${hooks}</b><span>webhook${hooks === 1 ? "" : "s"}</span></div>
+    </div>
+    ${(() => { const dv = VIS.filter(m => m.kind === "divider"); return dv.length ? `<section><h3>Flows <span class="n">${dv.length}</span></h3><div class="plist">${dv.map(m => `<button class="pcard" type="button" data-msg="${m.id}" style="--pc: var(--fg-2)"><span class="dot"></span><b>${esc(m.title)}</b><span class="io">Flow ${m._flow}</span><span class="r">${esc(m.note || "")}</span></button>`).join("")}</div></section>` : ""; })()}
+    ${shownDecisions().map(d => { const o = d.options.find(x => x.id === state.choice[d.id]) || {}; return `<section class="decision-card"><h3 style="margin:0">${d.parent ? "Then · " : "Showing · "}${esc(o.guard || o.label || "")}</h3>${o.desc ? `<p>${esc(o.desc)}</p>` : ""}</section>`; }).join("")}
+    <section>
+      <h3>Participants</h3>
+      <div class="plist">
+        ${FLOW.participants.map(p => { const inb = VIS.filter(m => m.to === p.id).length, out = VIS.filter(m => m.from === p.id).length; return `
+          <button class="pcard" type="button" data-p="${p.id}" style="${pc(p.id)}">
+            <span class="dot"></span><b>${esc(p.name)}</b>
+            <span class="io">${inb} in<br>${out} out</span>
+            <span class="r">${esc(p.role || p.sub || "")}</span>
+          </button>`; }).join("") || `<div class="empty">No participants yet. Switch to Edit to add some.</div>`}
+      </div>
+    </section>
+    <section>
+      <h3>Notation</h3>
+      <div class="legend">
+        ${legendLine("request")}<span>Synchronous request <small>· caller waits</small></span>
+        ${legendLine("response")}<span>Response <small>· returns to caller</small></span>
+        ${legendLine("async")}<span>Asynchronous message <small>· no reply awaited. Tagged UI when a person acts or sees a screen</small></span>
+        <svg width="52" height="22" viewBox="0 0 52 22" aria-hidden="true"><line x1="26" y1="0" x2="26" y2="22" class="lifeline" style="--pc: var(--fg-2)"/><rect class="act" style="--pc: var(--fg-2)" x="21" y="3" width="10" height="16" rx="2"/></svg><span>Activation <small>· busy until it responds</small></span>
+        <svg width="52" height="22" viewBox="0 0 52 22" aria-hidden="true"><rect class="frame" x="2" y="2" width="48" height="18" rx="2"/><path class="frame-tab" d="M2 2 h20 v6 l-4 4 h-16 z"/></svg><span>alt fragment <small>· one branch shown; frames can nest</small></span>
+        <svg width="52" height="22" viewBox="0 0 52 22" aria-hidden="true" style="--pc: var(--fg-2)"><circle class="end-o" cx="26" cy="11" r="8"/><circle class="end-i" cx="26" cy="11" r="4.5"/></svg><span>End <small>· this branch stops here</small></span>
+        <svg width="52" height="22" viewBox="0 0 52 22" aria-hidden="true" style="--pc: var(--fg-2)"><path class="goto-p" d="M46 18 H6 V4 H34"/><path class="goto-h" d="M42 4 l-9 -5 v10 z"/></svg><span>Go back <small>· loops back to an earlier step</small></span>
+      </div>
+    </section>
+    <div class="keys"><span><kbd>→</kbd> <kbd>←</kbd> step</span><span><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom</span><span><kbd>Esc</kbd> clear</span></div>`;
+}
+function mrow(m, pid) {
+  const other = m.from === pid ? m.to : m.from, prep = m.from === pid ? "to" : "from";
+  return `<button class="mrow" type="button" data-msg="${m.id}" style="${pc(m.from)}">
+    <span class="sn">${String(m._n).padStart(2, "0")}</span><span class="mt">${esc(m.title)}</span>${badges(m)}
+    <span class="mc">${prep} ${dot(other)}${esc(pById[other].name)} · <code>${esc(epText(m))}</code></span>
+  </button>`;
+}
+function group(title, list, pid, emptyText) {
+  return `<section><h3>${title} <span class="n">${list.length}</span></h3>${list.length ? `<div class="mlist">${list.map(m => mrow(m, pid)).join("")}</div>` : `<div class="empty">${emptyText}</div>`}</section>`;
+}
+function sideParticipant(pid) {
+  const p = pById[pid];
+  const hook = m => m.webhook && m.kind === "request";
+  const inbound = VIS.filter(m => m.to === pid && !hook(m)), outbound = VIS.filter(m => m.from === pid && !hook(m));
+  const hooksIn = VIS.filter(m => m.to === pid && hook(m)), hooksOut = VIS.filter(m => m.from === pid && hook(m));
+  const talks = [...new Set(VIS.filter(m => isMsg(m) && involves(m, pid)).map(m => m.from === pid ? m.to : m.from))];
+  return `
+    <button class="back" type="button" data-act="clear">&larr; Overview</button>
+    <div style="${pc(pid)}"><div class="eyebrow" style="display:flex;align-items:center;gap:8px"><span class="dot"></span>Participant${p.role ? " · " + esc(p.role) : ""}</div><h2>${esc(p.name)}</h2></div>
+    ${commentBtn("participant:" + pid, "Comment on this participant")}
+    ${p.desc ? `<p>${esc(p.desc)}</p>` : ""}
+    ${talks.length ? `<section><h3>Talks to</h3><div class="talks">${talks.map(t => `<button class="pchip" type="button" data-p="${t}" style="${pc(t)}">${dot(t)}${esc(pById[t].name)}</button>`).join("")}</div></section>` : ""}
+    ${group("Receives", inbound, pid, "Nothing inbound.")}
+    ${group("Sends", outbound, pid, "Nothing outbound.")}
+    ${hooksIn.length ? group("Webhooks received", hooksIn, pid, "") : ""}
+    ${hooksOut.length ? group("Webhooks sent", hooksOut, pid, "") : ""}
+    ${p.checklist && p.checklist.length ? `<section style="${pc(pid)}"><h3>${esc(p.checkTitle || "What this system must do")}</h3><ul class="checklist">${p.checklist.map(c => `<li>${esc(c)}</li>`).join("")}</ul></section>` : ""}`;
+}
+function sideItem(m) {
+  const f = state.focus, list = navList(), idx = list.indexOf(m), opt = optOf(m.alt);
+  const back = `<button class="back" type="button" data-act="back">&larr; ${f ? esc(pById[f].name) : "Overview"}</button>`;
+  const nav = `<div class="navfoot">
+      <button class="btn" type="button" data-act="prev" ${idx <= 0 ? "disabled" : ""}>&larr; Previous</button>
+      <button class="btn" type="button" data-act="next" ${idx < 0 || idx >= list.length - 1 ? "disabled" : ""}>Next &rarr;</button>
+    </div>`;
+  if (m.kind === "divider") {
+    const i = VIS.indexOf(m), steps = [], who = new Set(); let j = i + 1;
+    while (VIS[j] && VIS[j].kind !== "divider") { if (isMsg(VIS[j])) { steps.push(VIS[j]); who.add(VIS[j].from); who.add(VIS[j].to); } j++; }
+    return `${back}
+      <div><div class="eyebrow">Flow ${m._flow}</div><h2>${esc(m.title)}</h2></div>
+      ${commentBtn("step:" + m.id, "Comment on this flow")}
+      ${m.note ? `<p>${esc(m.note)}</p>` : ""}
+      <div class="stats"><div><b>${steps.length}</b><span>messages</span></div><div><b>${who.size}</b><span>participants</span></div><div><b>${steps.filter(x => x.webhook && x.kind === "request").length}</b><span>webhooks</span></div></div>
+      ${steps[0] ? `<button class="btn btn-primary" type="button" data-msg="${steps[0].id}">Start this flow &rarr;</button>` : ""}`;
+  }
+  const t = m.kind === "goto" ? byId[m.target] : null;
+  return `${back}
+    <div><div class="eyebrow">${esc(KIND[m.kind].label)}${m.section ? " · " + esc(m.section) : ""}${opt ? ` · ${esc(opt.guard || opt.label)}` : ""}</div><h2>${esc(m.title)}</h2></div>
+    ${commentBtn("step:" + m.id, "Comment on this step")}
+    <div class="route">${badges(m)}<button class="pchip${f === m.at ? " is-focus" : ""}" type="button" data-p="${m.at}" style="${pc(m.at)}">${dot(m.at)}${esc(pById[m.at].name)}</button></div>
+    ${m.kind === "goto" ? (t ? `<button class="pairlink" type="button" data-msg="${t.id}"><span>Goes back to ${t._n ? "step " + t._n : "a step in a hidden branch"}</span><b>${esc(t.title)} &rarr;</b></button>` : `<div class="empty">No step to go back to yet.</div>`) : ""}
+    ${m.kind === "end" ? `<p class="muted">This branch of the flow ends here.</p>` : ""}
+    ${m.note ? `<div class="talk" style="${pc(m.at)}"><div class="eyebrow">Talking point</div>${esc(m.note)}</div>` : ""}
+    ${nav}`;
+}
+function sideMessage(id) {
+  if (!isMsg(byId[id])) return sideItem(byId[id]);
+  const m = byId[id], f = state.focus, list = navList(), idx = list.indexOf(m);
+  const req = reqOf(m), res = req ? pairOf(req) : null;
+  const dir = f && involves(m, f) ? `<span class="dir" style="${pc(f)}">${m.to === f ? "Inbound to" : "Outbound from"} ${esc(pById[f].name)}</span>` : "";
+  const endpoint = m.kind === "response"
+    ? `<div class="endpoint" style="${pc(m.from)}"><span class="meth">${esc(m.status || "")}</span><span class="path">${esc(m.path || "")}</span></div>`
+    : (m.method || m.path) ? `<div class="endpoint" style="${pc(m.from)}"><span class="meth">${esc(m.method || "")}</span><span class="path">${esc(m.path || "")}</span></div>` : "";
+  const tabs = req && res ? `<div class="pairtabs" role="tablist" aria-label="Sync call">
+      <button type="button" role="tab" aria-selected="${m === req}" class="${m === req ? "on" : ""}" data-msg="${req.id}"><small>Request · step ${req._n}</small><span>${esc(req.title)}</span></button>
+      <button type="button" role="tab" aria-selected="${m === res}" class="${m === res ? "on" : ""}" data-msg="${res.id}"><small>Response · step ${res._n}</small><span>${esc(res.title)}</span></button>
+    </div>` : "";
+  const hdrs = m.headers && Object.keys(m.headers).length ? `<section><h3>Headers</h3><div class="kv">${Object.entries(m.headers).map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("")}</div></section>` : "";
+  const f2 = fmtOf(m);
+  const bodyLabel = f2 === "fields" ? "Message fields" : m.kind === "response" ? "Response body" : m.webhook ? "Event payload" : "Request body";
+  const syncLabel = m.kind === "async" ? "Async message" : req && res ? `Sync call · steps ${req._n}–${res._n}` : "Sync call";
+  const opt = optOf(m.alt);
+  return `
+    <button class="back" type="button" data-act="back">&larr; ${f ? esc(pById[f].name) : "Overview"}</button>
+    <div><div class="eyebrow">Step ${m._n} of ${VIS.length}${m.section ? " · " + esc(m.section) : ""}${opt ? ` · ${esc(opt.guard || opt.label)}` : ""}</div><h2>${esc(m.title)}</h2></div>
+    ${commentBtn("step:" + m.id, "Comment on this step")}
+    <div class="route">
+      ${badges(m)}
+      <button class="pchip${f === m.from ? " is-focus" : ""}" type="button" data-p="${m.from}" style="${pc(m.from)}">${dot(m.from)}${esc(pById[m.from].name)}</button>
+      <span class="arr" aria-label="to">&rarr;</span>
+      <button class="pchip${f === m.to ? " is-focus" : ""}" type="button" data-p="${m.to}" style="${pc(m.to)}">${dot(m.to)}${esc(pById[m.to].name)}</button>
+      ${dir}
+    </div>
+    ${tabs ? `<section><h3>${syncLabel}</h3>${tabs}</section>` : `<div class="eyebrow">${syncLabel}</div>`}
+    ${endpoint}
+    ${m.note ? `<div class="talk" style="${pc(m.from)}"><div class="eyebrow">Talking point</div>${esc(m.note)}</div>` : ""}
+    ${m.code ? `<section><div class="codehead"><h3>Code on ${esc(pById[m.from].name.toLowerCase())}</h3></div><pre class="code">${esc(m.code)}</pre></section>` : ""}
+    ${hdrs}
+    ${f2 !== "none" ? `<section><div class="codehead"><h3>${bodyLabel}</h3><button class="copy" type="button" data-act="copy">Copy</button></div>${bodyHTML(m)}</section>` : ""}
+    <div class="navfoot">
+      <button class="btn" type="button" data-act="prev" ${idx <= 0 ? "disabled" : ""}>&larr; Previous</button>
+      <button class="btn" type="button" data-act="next" ${idx >= list.length - 1 ? "disabled" : ""}>Next &rarr;</button>
+    </div>`;
+}
+
+/* ================= Sidebar: edit mode ================= */
+const fid = (t, f, extra = "") => `f-${t}-${f}${extra ? "-" + extra : ""}`;
+const fldG = (label, inner) => `<div class="field" role="group" aria-label="${label}"><span class="fl">${label}</span>${inner}</div>`;
+const fld = (label, inner, hint = "") => `<label class="field"><span class="fl">${label}</span>${inner}${hint ? `<span class="fh">${hint}</span>` : ""}</label>`;
+const inp = (t, f, v, extra = "", key = "") => `<input type="text" id="${fid(t, f, key)}" data-t="${t}" data-f="${f}" value="${esc(v)}" ${extra}>`;
+const tarea = (t, f, v, rows = 3, cls = "", extra = "", key = "") => `<textarea id="${fid(t, f, key)}" data-t="${t}" data-f="${f}" rows="${rows}" class="${cls}" spellcheck="false" ${extra}>${esc(v)}</textarea>`;
+const dropdown = (t, f, opts, v, extra = "", key = "") => `<select id="${fid(t, f, key)}" data-t="${t}" data-f="${f}" ${extra}>${opts.map(([val, lab]) => `<option value="${esc(val)}"${val === v ? " selected" : ""}>${esc(lab)}</option>`).join("")}</select>`;
+const chk = (t, f, v, label) => `<label class="check"><input type="checkbox" id="${fid(t, f)}" data-t="${t}" data-f="${f}"${v ? " checked" : ""}> ${label}</label>`;
+const headersText = h => Object.entries(h || {}).map(([k, v]) => `${k}: ${v}`).join("\n");
+function bodyEditText(m, f) {
+  if (f === "json") return m.body === undefined ? "{}" : JSON.stringify(m.body, null, 2);
+  if (f === "form") return pairsOf(m).map(([k, v]) => `${k}=${v}`).join("\n");
+  if (f === "fields") return pairsOf(m).map(([k, v]) => `${k}: ${v}`).join("\n");
+  return "";
+}
+function parseLines(text, sep, asPairs) {
+  const rows = String(text).split("\n").map(l => { const i = l.indexOf(sep); return i < 0 ? [l.trim(), ""] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }).filter(([k]) => k);
+  return asPairs ? rows : Object.fromEntries(rows);
+}
+function convertFormat(m, to) {
+  const from = fmtOf(m); if (from === to) return;
+  let pairs = [];
+  if (from === "json" && m.body && typeof m.body === "object" && !Array.isArray(m.body)) pairs = Object.entries(m.body).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]);
+  else if (from === "form" || from === "fields") pairs = pairsOf(m);
+  if (to === "json") m.body = Object.fromEntries(pairs.map(([k, v]) => { try { return [k, JSON.parse(v)]; } catch (_) { return [k, v]; } }));
+  else if (to === "none") delete m.body;
+  else m.body = pairs;
+  m.format = to;
+}
+const SAVED_TEXT = () => state.saved === "saved" ? "Saved in this browser" : state.saved === "blocked" ? "Not saved: this browser blocks storage" : "Example flow · edits save in this browser";
+
+function branchOpts() {
+  return [["", "Not in a branch"], ...FLOW.decisions.flatMap(d => d.options.map(o => [`${d.id}|${o.id}`, branchLabel({ d: d.id, o: o.id })])), ["__new", "+ New decision here…"]];
+}
+const altVal = m => m.alt ? `${m.alt.d}|${m.alt.o}` : "";
+function sideEditItem(m) {
+  const P = FLOW.participants.map(p => [p.id, p.name]), L = FLOW.messages;
+  const prior = L.slice(0, L.indexOf(m)).filter(isMsg);
+  const sections = [...new Set(L.map(x => x.section).filter(Boolean))];
+  return `
+    <button class="back" type="button" data-act="back">&larr; Flow settings</button>
+    <div><div class="eyebrow">Editing ${esc(KIND[m.kind].label.toLowerCase())}</div><h2>${esc(m.title)}</h2></div>
+    <div class="form">
+      ${fld(m.kind === "divider" ? "Flow name" : "Label", inp("msg", "title", m.title))}
+      ${m.kind !== "divider" ? fld(m.kind === "end" ? "Ends on" : "Starts from", dropdown("msg", "at", P, m.at)) : ""}
+      ${m.kind === "goto" ? fld("Goes back to", dropdown("msg", "target", [["", "Choose a step"], ...prior.map(x => [x.id, `${x._n ? "Step " + x._n : "Hidden"} · ${x.title}`])], m.target || ""), "The arrow loops back up to this step") : ""}
+      ${m.kind !== "divider" ? `<div class="row2">${fld("Section", inp("msg", "section", m.section || "", 'list="secList"'))}${fld("Branch", dropdown("msg", "alt", branchOpts(), altVal(m)))}</div>
+        <datalist id="secList">${sections.map(x => `<option value="${esc(x)}"></option>`).join("")}</datalist>` : ""}
+      ${fld(m.kind === "divider" ? "Description" : "Talking point", tarea("msg", "note", m.note || "", 3), m.kind === "divider" ? "Shown on the divider and in View mode" : "")}
+    </div>
+    <div class="navfoot">${m.kind !== "divider" ? `<button class="btn" type="button" data-act="duplicate">Duplicate</button>` : ""}<button class="btn danger" type="button" data-act="delete">Delete</button></div>`;
+}
+function sideEditMessage(m) {
+  if (!isMsg(m)) return sideEditItem(m);
+  const P = FLOW.participants.map(p => [p.id, p.name]);
+  const pair = pairOf(m), L = FLOW.messages;
+  const reqs = L.slice(0, L.indexOf(m)).filter(x => x.kind === "request");
+  const altOpts = branchOpts();
+  const f = fmtOf(m);
+  const sections = [...new Set(L.map(x => x.section).filter(Boolean))];
+  return `
+    <button class="back" type="button" data-act="back">&larr; Flow settings</button>
+    <div><div class="eyebrow">Editing step ${m._n || "–"}${m._n ? "" : " · in a hidden branch"}</div><h2>${esc(m.title)}</h2></div>
+    <div class="form">
+      ${fld("Title", inp("msg", "title", m.title))}
+      <div class="row2">${fld("From", dropdown("msg", "from", P, m.from))}${fld("To", dropdown("msg", "to", P, m.to))}</div>
+      ${fldG("Type", `<div class="seg" role="group" aria-label="Message type">${["request", "response", "async"].map(k => `<button type="button" data-act="kind" data-v="${k}" class="${m.kind === k ? "on" : ""}">${KIND[k].label}</button>`).join("")}</div>`)}
+      <div class="checks">
+        ${m.kind === "request" ? chk("msg", "webhook", m.webhook, "Webhook, pushed by the platform") : ""}
+        ${chk("msg", "ui", m.ui, "UI: a person acting or seeing a screen")}
+      </div>
+      ${m.kind === "response"
+        ? `<div class="row2">${fld("Status", inp("msg", "status", m.status || "", 'placeholder="200 OK"'))}${fld("Summary", inp("msg", "path", m.path || "", 'placeholder="PaymentIntent"'))}</div>
+           ${fld("Responds to", dropdown("msg", "pair", [["", "Nothing (unpaired)"], ...reqs.map(r => [r.id, `${r._n ? "Step " + r._n + " · " : "Hidden · "}${r.title}`])], m.pair || ""))}`
+        : `<div class="row2 r-method">${fld("Method", inp("msg", "method", m.method || "", 'placeholder="POST"'))}${fld("Path or endpoint", inp("msg", "path", m.path || "", 'placeholder="/v1/…"'))}</div>
+           ${m.kind === "request" ? (pair ? `<button class="pairlink" type="button" data-msg="${pair.id}"><span>Response · step ${pair._n}</span><b>${esc(pair.title)} &rarr;</b></button>` : `<button class="btn" type="button" data-act="add-response">+ Add response arrow</button>`) : ""}`}
+      ${fld("Label on the diagram", inp("msg", "ep", m.ep || "", `placeholder="${esc(epText({ ...m, ep: undefined }) || "Shown under the arrow")}"`), "Leave empty to show the method and path")}
+      <div class="row2">${fld("Section", inp("msg", "section", m.section || "", 'list="secList"'))}${fld("Branch", dropdown("msg", "alt", altOpts, altVal(m)))}</div>
+      <datalist id="secList">${sections.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>
+      ${fld("Talking point", tarea("msg", "note", m.note || "", 3))}
+      ${fld("Code snippet", tarea("msg", "code", m.code || "", 4, "mono"), "Shown as code on the sending participant")}
+      ${fld("Headers", tarea("msg", "headers", headersText(m.headers), 3, "mono"), "One per line, as Name: value")}
+      ${fld("Body format", dropdown("msg", "format", [["json", "JSON"], ["form", "Form fields (key=value)"], ["fields", "Field list (key: value)"], ["none", "No body"]], f))}
+      ${f !== "none" ? fld("Body", tarea("msg", "body", bodyEditText(m, f), 8, "mono") + `<span class="ferr" id="bodyErr" hidden></span>`, f === "json" ? "" : "One per line") : ""}
+      ${f === "fields" ? chk("msg", "illustrative", m.illustrative, "Mark as simplified / illustrative") : ""}
+    </div>
+    <div class="navfoot"><button class="btn" type="button" data-act="duplicate">Duplicate</button><button class="btn danger" type="button" data-act="delete">Delete step</button></div>`;
+}
+function sideEditParticipant(p) {
+  const inb = FLOW.messages.filter(m => m.to === p.id).length, out = FLOW.messages.filter(m => m.from === p.id).length;
+  return `
+    <button class="back" type="button" data-act="back">&larr; Flow settings</button>
+    <div style="${pc(p.id)}"><div class="eyebrow" style="display:flex;align-items:center;gap:8px"><span class="dot"></span>Editing participant</div><h2>${esc(p.name)}</h2></div>
+    <div class="form">
+      ${fld("Name", inp("p", "name", p.name))}
+      <div class="row2">${fld("Subtitle", inp("p", "sub", p.sub || ""))}${fld("Role", inp("p", "role", p.role || ""))}</div>
+      ${fldG("Colour", `<div class="swatches" role="group" aria-label="Colour">${COLOR_NAMES.map(c => `<button type="button" class="sw${p.color === c ? " on" : ""}" style="${pcol(c)}" data-act="pcolor" data-v="${c}" aria-label="${c}" aria-pressed="${p.color === c}"></button>`).join("")}</div>`)}
+      ${fld("Group", dropdown("p", "group", [["", "No group"], ...FLOW.groups.map(g => [g.id, g.label]), ["__new", "+ New group"]], p.group || ""), "Participants in a group get a shared label above them")}
+      ${fld("Description", tarea("p", "desc", p.desc || "", 3))}
+      ${fld("Checklist heading", inp("p", "checkTitle", p.checkTitle || "", 'placeholder="What this system must do"'))}
+      ${fld("Checklist", tarea("p", "checklist", (p.checklist || []).join("\n"), 5), "One item per line")}
+    </div>
+    <p class="muted">${inb} incoming and ${out} outgoing messages across all branches.</p>
+    <div class="navfoot"><button class="btn" type="button" data-act="p-left">&larr; Move left</button><button class="btn" type="button" data-act="p-right">Move right &rarr;</button></div>
+    <button class="btn danger" type="button" data-act="p-delete">Delete participant${inb + out ? ` and its ${inb + out} message${inb + out > 1 ? "s" : ""}` : ""}</button>`;
+}
+function sideEditOverview() {
+  return `
+    <div><div class="eyebrow">Editing</div><h2>Flow settings</h2></div>
+    <div class="tips"><b>On the diagram</b>
+      <ul>
+        <li>Drag from one lifeline to another to add a sync request and its response. Press Tab to name the response</li>
+        <li>Drag a step number, or a selected arrow, up or down to reorder. A sync request moves with its response; hold Alt to move it alone</li>
+        <li>Changing a sync request's ends or direction updates its response to match</li>
+        <li>Select an arrow, then drag the dot at either end to reconnect it</li>
+        <li>Drag a participant box sideways to reorder participants</li>
+        <li>Double-click any text to rename it, including sections and branch labels</li>
+        <li>The toolbar above a selected step changes its type, direction and response. Its + button adds a step, an End, a Go back loop or a new flow below</li>
+        <li>To branch a step, pick a Branch in its settings. "+ New decision here…" nests a decision inside the current branch</li>
+      </ul>
+      <kbd>Enter</kbd> rename · <kbd>Del</kbd> delete · <kbd>Alt</kbd>+<kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicate · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo
+    </div>
+    <div class="form">
+      ${fld("Title", inp("flow", "title", FLOW.title))}
+      ${fld("Summary", tarea("flow", "summary", FLOW.summary, 3), "Shown at the top of the overview in View mode")}
+      ${chk("flow", "autoResponse", autoOn(), "Create a response automatically for each new sync request")}
+    </div>
+    <section>
+      <h3>Decisions <span class="n">${FLOW.decisions.length}</span></h3>
+      ${FLOW.decisions.map(d => {
+        const used = FLOW.messages.filter(m => m.alt && m.alt.d === d.id).length;
+        return `<div class="deccard">
+          ${fld("Question", inp("dec", "question", d.question, `data-d="${esc(d.id)}"`, d.id))}
+          ${fld("Sits inside", dropdown("dec", "parent", [["", "Top level"], ...FLOW.decisions.filter(x => x !== d).flatMap(x => x.options.map(o => [`${x.id}|${o.id}`, branchLabel({ d: x.id, o: o.id })]))
+              .filter(([v]) => !pathOf({ d: v.split("|")[0], o: v.split("|")[1] }).some(p => p.d === d.id))], d.parent ? `${d.parent.d}|${d.parent.o}` : "", `data-d="${esc(d.id)}"`, d.id), "A nested decision draws its frame inside that branch")}
+          <span class="fl">Options: label, guard text, colour</span>
+          ${d.options.map(o => `<div class="optrow">
+              <input type="text" id="${fid("opt", "label", o.id)}" data-t="opt" data-f="label" data-d="${esc(d.id)}" data-o="${esc(o.id)}" value="${esc(o.label)}" aria-label="Option label">
+              <input type="text" id="${fid("opt", "guard", o.id)}" data-t="opt" data-f="guard" data-d="${esc(d.id)}" data-o="${esc(o.id)}" value="${esc(o.guard)}" aria-label="Guard text">
+              ${dropdown("opt", "tone", TONES, o.tone, `data-d="${esc(d.id)}" data-o="${esc(o.id)}" aria-label="Colour"`, o.id)}
+              <button type="button" class="xbtn" data-act="del-option" data-d="${esc(d.id)}" data-o="${esc(o.id)}" ${d.options.length <= 2 ? "disabled" : ""} aria-label="Remove option">✕</button>
+            </div>
+            ${tarea("opt", "desc", o.desc || "", 2, "", `data-d="${esc(d.id)}" data-o="${esc(o.id)}" placeholder="What happens in the ${esc(o.label)} branch (shown in View mode)" aria-label="Option description"`, o.id)}`).join("")}
+          <div class="rowbtns"><button class="btn" type="button" data-act="add-option" data-d="${esc(d.id)}">+ Option</button><button class="btn danger" type="button" data-act="del-decision" data-d="${esc(d.id)}">Delete decision</button></div>
+          <span class="fh">${used} step${used === 1 ? "" : "s"} use this decision. Put a step in a branch from its Branch field.</span>
+        </div>`; }).join("")}
+      <div class="rowbtns" style="margin-top:10px"><button class="btn" type="button" data-act="add-decision">+ Add decision</button></div>
+    </section>
+    <section>
+      <h3>Groups <span class="n">${FLOW.groups.length}</span></h3>
+      ${FLOW.groups.map(g => `<div class="grprow"><input type="text" id="${fid("grp", "label", g.id)}" data-t="grp" data-f="label" data-g="${esc(g.id)}" value="${esc(g.label)}" aria-label="Group label"><button type="button" class="xbtn" data-act="del-group" data-g="${esc(g.id)}" aria-label="Delete group">✕</button></div>`).join("") || `<p class="muted">No groups. Assign one from a participant's Group field.</p>`}
+    </section>
+    <section>
+      <h3>Data</h3>
+      <p class="muted">${SAVED_TEXT()}. Shared editing comes with workspaces.</p>
+      <div class="rowbtns" style="margin-top:8px">
+        <button class="btn" type="button" data-act="copy-json">Copy JSON</button>
+        <button class="btn" type="button" data-act="import-toggle">${state.importOpen ? "Close import" : "Import JSON"}</button>
+        <button class="btn danger" type="button" data-act="reset">${Date.now() - resetArmed < 4000 ? "Click again to reset" : "Reset to example"}</button>
+      </div>
+      <div ${state.importOpen ? "" : "hidden"} style="margin-top:10px;display:flex;flex-direction:column;gap:8px">
+        <textarea id="importBox" class="mono" rows="7" spellcheck="false" placeholder="Paste a flow JSON here" aria-label="Flow JSON"></textarea>
+        <button class="btn btn-primary" type="button" data-act="import-load">Load this flow</button>
+      </div>
+    </section>`;
+}
+
+function renderSide() {
+  let html, key;
+  if (state.mode === "edit") {
+    if (state.sel && byId[state.sel]) { html = sideEditMessage(byId[state.sel]); key = "em:" + state.sel; }
+    else if (state.focus && pById[state.focus]) { html = sideEditParticipant(pById[state.focus]); key = "ep:" + state.focus; }
+    else { html = sideEditOverview(); key = "eo"; }
+  } else {
+    if (state.sel && byId[state.sel] && byId[state.sel]._top != null) { html = sideMessage(state.sel); key = "vm:" + state.sel; }
+    else if (state.focus && pById[state.focus]) { html = sideParticipant(state.focus); key = "vp:" + state.focus; }
+    else { html = sideOverview(); key = "vo"; }
+  }
+  const side = $("side"), keep = key === lastSideKey ? side.scrollTop : 0;
+  side.innerHTML = `<div class="side-inner">${html}</div>`;
+  side.scrollTop = keep; lastSideKey = key;
+}
+
+function renderTop() {
+  const edit = state.mode === "edit";
+  document.getElementById("app").classList.toggle("is-edit", edit);
+  $("flowTitle").textContent = FLOW.title;
+  $("modeView").classList.toggle("on", !edit); $("modeEdit").classList.toggle("on", edit);
+  $("modeView").setAttribute("aria-pressed", String(!edit)); $("modeEdit").setAttribute("aria-pressed", String(edit));
+  $("editTools").hidden = !edit;
+  $("undoBtn").disabled = hIdx <= 0; $("redoBtn").disabled = hIdx >= hist.length - 1;
+  $("savedNote").textContent = SAVED_TEXT();
+  $("savedNote").classList.toggle("warn", state.saved === "blocked");
+  $("hint").textContent = edit ? "Drag between lifelines to add · drag a step number to reorder · double-click text to rename" : "Drag to pan · Ctrl + scroll to zoom";
+  $("focusSlot").innerHTML = !edit && state.focus && pById[state.focus]
+    ? `<button class="focus-chip" style="${pc(state.focus)}" type="button" data-act="unfocus" title="Clear focus">Focus: ${esc(pById[state.focus].name)} <span class="x" aria-hidden="true">✕</span></button>` : "";
+  const list = navList(), idx = state.sel ? list.indexOf(byId[state.sel]) : -1;
+  $("count").textContent = idx < 0 ? `${list.length} steps` : `${idx + 1} of ${list.length}`;
+  $("prevBtn").disabled = idx <= 0;
+  $("nextBtn").disabled = !list.length || idx >= list.length - 1;
+  $("nextBtn").innerHTML = idx < 0 ? "Start &rarr;" : "Next &rarr;";
+}
+
+function render() { rebuild(); computeVisible(); renderCanvas(); renderSide(); renderTop(); renderTool(); }
+
+/* ================= Sidebar field editing ================= */
+function setMsgField(m, f, v, el) {
+  switch (f) {
+    case "title": if (!v.trim()) return false; m.title = v; break;
+    case "method": case "path": case "status": case "note": case "code": if (v) m[f] = v; else delete m[f]; break;
+    case "ep": if (v.trim()) m.ep = v; else delete m.ep; break;
+    case "section": m.section = v; break;
+    case "from": case "to": {
+      const other = f === "from" ? "to" : "from";
+      if (v === m[other]) m[other] = m[f];
+      m[f] = v; syncPair(m); break;
+    }
+    case "webhook": case "ui": case "illustrative": if (v) m[f] = true; else delete m[f]; break;
+    case "pair": if (v) { m.pair = v; syncPair(m); } else delete m.pair; break;
+    case "alt":
+      if (v === "__new") {
+        const nd = { id: uniqueId("d"), question: "Decision?", options: [
+          { id: uniqueId("o"), label: "Yes", guard: "yes", tone: "ok", desc: "" }, { id: uniqueId("o") + "b", label: "No", guard: "no", tone: "bad", desc: "" }] };
+        if (m.alt) nd.parent = { ...m.alt };
+        FLOW.decisions.push(nd); m.alt = { d: nd.id, o: nd.options[0].id }; state.choice[nd.id] = nd.options[0].id;
+        toast("New decision added around this step. Rename it by double-clicking the question on the frame.");
+      } else if (v) { const [d, o] = v.split("|"); m.alt = { d, o }; pathOf(m.alt).forEach(p => { state.choice[p.d] = p.o; }); }
+      else delete m.alt;
+      break;
+    case "at": if (pById[v]) m.at = v; break;
+    case "target": if (v && byId[v]) m.target = v; else delete m.target; break;
+    case "headers": m.headers = parseLines(v, ":"); break;
+    case "format": convertFormat(m, v); break;
+    case "body": {
+      const err = $("bodyErr"), fm = fmtOf(m);
+      if (fm === "json") {
+        try { m.body = v.trim() ? JSON.parse(v) : {}; if (err) err.hidden = true; }
+        catch (x) { if (err) { err.textContent = "Not valid JSON yet: " + x.message; err.hidden = false; } return false; }
+      } else m.body = parseLines(v, fm === "form" ? "=" : ":", true);
+      break;
+    }
+    default: return false;
+  }
+}
+function setPField(p, f, v) {
+  switch (f) {
+    case "name": if (!v.trim()) return false; p.name = v; break;
+    case "sub": case "role": case "desc": case "checkTitle": if (v) p[f] = v; else delete p[f]; break;
+    case "checklist": p.checklist = v.split("\n").map(s => s.trim()).filter(Boolean); break;
+    case "group":
+      if (v === "__new") { const g = { id: uniqueId("g"), label: "New group" }; FLOW.groups.push(g); p.group = g.id; }
+      else if (v) p.group = v; else delete p.group;
+      break;
+    default: return false;
+  }
+}
+function applyField(el, final) {
+  const t = el.dataset.t, f = el.dataset.f; if (!t || !f) return;
+  const structural = el.tagName === "SELECT" || el.type === "checkbox";
+  if (structural && !final) return;
+  const v = el.type === "checkbox" ? el.checked : el.value;
+  let r;
+  if (t === "msg") { const m = byId[state.sel]; if (!m) return; r = setMsgField(m, f, v, el); }
+  else if (t === "p") { const p = pById[state.focus]; if (!p) return; r = setPField(p, f, v); }
+  else if (t === "flow") {
+    if (f === "autoResponse") { FLOW.settings = { ...(FLOW.settings || {}), autoResponse: !!v }; }
+    else { if (f === "title" && !v.trim()) return; FLOW[f] = v; }
+  }
+  else if (t === "dec") {
+    const d = decById(el.dataset.d); if (!d) return;
+    if (f === "parent") {
+      if (!v) delete d.parent;
+      else { const [pd, po] = v.split("|"); if (pd === d.id || pathOf({ d: pd, o: po }).some(p => p.d === d.id)) return; d.parent = { d: pd, o: po }; }
+    } else { if (!v.trim()) return; d.question = v; }
+  }
+  else if (t === "opt") { const d = decById(el.dataset.d), o = d && d.options.find(x => x.id === el.dataset.o); if (!o) return; if (f === "label" && !v.trim()) return; o[f] = v; }
+  else if (t === "grp") { const g = FLOW.groups.find(x => x.id === el.dataset.g); if (!g || !v.trim()) return; g.label = v; }
+  if (r === false) return;
+  if (structural) { commit(); render(); }
+  else { rebuild(); computeVisible(); renderCanvas(); renderTop(); renderTool(); if (final) commit(); }
+}
+$("side").addEventListener("input", e => applyField(e.target, false));
+$("side").addEventListener("change", e => applyField(e.target, true));
+
+function flowAction(a, t) {
+  if (a === "add-decision") {
+    const d = { id: uniqueId("d"), question: "Decision?", options: [
+      { id: uniqueId("o"), label: "Yes", guard: "yes", tone: "ok", desc: "" },
+      { id: uniqueId("o") + "b", label: "No", guard: "no", tone: "bad", desc: "" }] };
+    FLOW.decisions.push(d); commit(); render();
+    toast("Decision added. Put steps in it from each step's Branch field.");
+  } else if (a === "del-decision") {
+    const d = decById(t.dataset.d); if (!d) return;
+    const up = d.parent ? { ...d.parent } : null;
+    FLOW.messages.forEach(m => { if (m.alt && m.alt.d === d.id) { if (up) m.alt = { ...up }; else delete m.alt; } });
+    FLOW.decisions.forEach(x => { if (x.parent && x.parent.d === d.id) { if (up) x.parent = { ...up }; else delete x.parent; } });
+    FLOW.decisions = FLOW.decisions.filter(x => x !== d); commit(); render();
+    toast(`Deleted "${d.question}". Its steps are no longer branched.`, "Undo", undo);
+  } else if (a === "add-option") {
+    const d = decById(t.dataset.d); if (!d) return;
+    d.options.push({ id: uniqueId("o"), label: "Option " + (d.options.length + 1), guard: "", tone: "neutral", desc: "" }); commit(); render();
+  } else if (a === "del-option") {
+    const d = decById(t.dataset.d); if (!d || d.options.length <= 2) return;
+    const o = d.options.find(x => x.id === t.dataset.o); if (!o) return;
+    const up = d.parent ? { ...d.parent } : null;
+    FLOW.messages.forEach(m => { if (m.alt && m.alt.d === d.id && m.alt.o === o.id) { if (up) m.alt = { ...up }; else delete m.alt; } });
+    FLOW.decisions.forEach(x => { if (x.parent && x.parent.d === d.id && x.parent.o === o.id) { if (up) x.parent = { ...up }; else delete x.parent; } });
+    d.options = d.options.filter(x => x !== o); commit(); render();
+    toast(`Removed "${o.label}". Its steps are no longer branched.`, "Undo", undo);
+  } else if (a === "del-group") {
+    const g = FLOW.groups.find(x => x.id === t.dataset.g); if (!g) return;
+    FLOW.participants.forEach(p => { if (p.group === g.id) delete p.group; });
+    FLOW.groups = FLOW.groups.filter(x => x !== g); commit(); render();
+  } else if (a === "copy-json") {
+    const text = ser(2);
+    const fallback = () => { state.importOpen = true; renderSide(); const box = $("importBox"); box.value = text; box.focus(); box.select(); toast("Copy the selected JSON with Ctrl+C."); };
+    try { navigator.clipboard.writeText(text).then(() => toast("Flow JSON copied."), fallback); } catch (_) { fallback(); }
+  } else if (a === "import-toggle") { state.importOpen = !state.importOpen; renderSide(); }
+  else if (a === "import-load") {
+    const box = $("importBox"); let f;
+    try { f = normalizeFlow(JSON.parse(box.value)); } catch (x) { toast("That isn't a flow JSON: " + x.message); return; }
+    FLOW = f; state.sel = null; state.focus = null; state.choice = {}; state.importOpen = false;
+    commit(); render(); fit(); toast(`Loaded "${FLOW.title}".`, "Undo", undo);
+  } else if (a === "reset") {
+    if (Date.now() - resetArmed < 4000) {
+      resetArmed = 0; FLOW = normalizeFlow(buildFullExample()); state.sel = null; state.focus = null; state.choice = {};
+      commit(); render(); fit(); toast("Reset to the example flow.", "Undo", undo);
+    } else { resetArmed = Date.now(); renderSide(); setTimeout(() => { if (state.mode === "edit" && !state.sel && !state.focus) renderSide(); }, 4100); }
+  } else return false;
+}
+
+/* ================= Theme ================= */
+const SUN = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>`;
+const MOON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M13.5 9.8A5.8 5.8 0 0 1 6.2 2.5a5.8 5.8 0 1 0 7.3 7.3z"/></svg>`;
+const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+function paintThemeBtn() { $("themeBtn").innerHTML = isDark() ? SUN : MOON; $("themeBtn").setAttribute("aria-label", isDark() ? "Switch to light theme" : "Switch to dark theme"); }
+function toggleTheme() {
+  const next = isDark() ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("sequence-demo:theme", next); } catch (_) {}
+  paintThemeBtn();
+}
+try { const t = localStorage.getItem("sequence-demo:theme") || localStorage.getItem("seq-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (_) {}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paintThemeBtn);
+
+/* ================= Actions ================= */
+function navList() { const L = VIS.filter(m => m.kind !== "divider"); return state.focus && state.mode === "view" ? L.filter(m => involves(m, state.focus)) : L; }
+function select(id) { if (state.mode === "edit") state.focus = null; if (state.sel !== id) state.addMenu = false; const m = byId[id]; if (m && !isVisible(m)) pathOf(m.alt).forEach(p => { state.choice[p.d] = p.o; }); state.sel = id; render(); revealSel(); }
+function focusP(pid) {
+  if (state.mode === "edit") { state.focus = pid; state.sel = null; render(); return; }
+  state.focus = state.focus === pid && !state.sel ? null : pid; state.sel = null; render();
+}
+function step(d) {
+  const list = navList(); if (!list.length) return;
+  let i = state.sel ? list.indexOf(byId[state.sel]) : -1;
+  i = i < 0 ? 0 : Math.min(list.length - 1, Math.max(0, i + d));
+  select(list[i].id);
+}
+function setChoice(d, v) {
+  const dec = decById(d); if (!dec || !dec.options.some(o => o.id === v) || state.choice[d] === v) return;
+  state.choice[d] = v;
+  if (state.sel && byId[state.sel] && !isVisible(byId[state.sel]) && state.mode === "view") state.sel = null;
+  render();
+}
+function setMode(v) {
+  if (v !== "view" && v !== "edit") return;
+  if (inlineEd) finishInline(true);
+  state.mode = v; if (v === "edit") state.focus = state.focus || null;
+  render();
+}
+
+function onActivate(e) {
+  if (suppressClick && e.target.closest && e.target.closest("#view")) return;
+  let t = e.target.closest && e.target.closest("[data-msg],[data-p],[data-act],[data-edit]");
+  if (!t) {
+    if (state.mode === "edit" && e.target.closest && e.target.closest("#view") && (state.sel || state.focus)) { state.sel = null; state.focus = null; render(); }
+    return;
+  }
+  // comment mode: clicking a step or participant in the diagram starts a comment there
+  const target = t.closest("[data-msg],[data-p]");
+  if (commentMode && anchorsApi && t.closest("#view") && target) {
+    const anchor = target.dataset.msg ? "step:" + target.dataset.msg : "participant:" + target.dataset.p;
+    commentOn(anchor, target);
+    if (target.dataset.msg) { state.sel = target.dataset.msg; } else { state.focus = target.dataset.p; state.sel = null; }
+    render(); return;
+  }
+  if (t.dataset.edit) {
+    const key = t.dataset.edit, now = performance.now();
+    if (lastEditClick.key === key && now - lastEditClick.t < 450) { lastEditClick = { key: null, t: 0 }; startInline(key); return; }
+    lastEditClick = { key, t: now };
+    t = t.parentElement && t.parentElement.closest("[data-msg],[data-p],[data-act]");
+    if (!t) return;
+    if (t.dataset.msg && state.sel === t.dataset.msg) return;
+    if (t.dataset.p && state.mode === "edit" && state.focus === t.dataset.p) return;
+  }
+  if (t.dataset.act === "comment") return commentOn(t.dataset.anchor, t);
+  if (t.dataset.msg) return select(t.dataset.msg);
+  if (t.dataset.p) return focusP(t.dataset.p);
+  const a = t.dataset.act;
+  switch (a) {
+    case "back": state.sel = null; if (state.mode === "edit") state.focus = null; render(); break;
+    case "clear": state.focus = null; state.sel = null; render(); break;
+    case "unfocus": state.focus = null; render(); break;
+    case "prev": step(-1); break;
+    case "next": step(1); break;
+    case "copy": copyBody(t); break;
+    case "choose": setChoice(t.dataset.d, t.dataset.v); break;
+    case "mode": setMode(t.dataset.v); break;
+    case "theme": toggleTheme(); break;
+    case "undo": undo(); break;
+    case "redo": redo(); break;
+    case "zoom-in": zoomCenter(1.2); break;
+    case "zoom-out": zoomCenter(1 / 1.2); break;
+    case "zoom-reset": zoomCenter(1 / view.s); break;
+    case "zoom-fit": fit(); break;
+    case "kind": opKind(t.dataset.v); break;
+    case "add-menu": state.addMenu = !state.addMenu; renderTool(); break;
+    case "add-after": opAddAfter(t.dataset.v); break;
+    case "append": { state.sel = null; const last = VIS[VIS.length - 1]; if (last) state.sel = last.id; opAddAfter(t.dataset.v); break; }
+    case "flip": opFlip(); break;
+    case "add-response": opAddResponse(); break;
+    case "insert-below": opInsertBelow(); break;
+    case "move-up": opMove(-1); break;
+    case "move-down": opMove(1); break;
+    case "duplicate": opDuplicate(); break;
+    case "delete": case "p-delete": opDelete(); break;
+    case "p-left": opPMove(-1); break;
+    case "p-right": opPMove(1); break;
+    case "rename": if (state.focus) startInline("pname:" + state.focus); break;
+    case "add-participant": opAddParticipant(); break;
+    case "pcolor": { const p = pById[state.focus]; if (p && COLOR_NAMES.includes(t.dataset.v)) { p.color = t.dataset.v; commit(); render(); } break; }
+    default: flowAction(a, t);
+  }
+}
+async function copyBody(btn) {
+  const text = bodyText(byId[state.sel]);
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+  catch (_) {
+    const pre = btn.closest("section").querySelector("pre, .kv");
+    if (pre) { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+    btn.textContent = "Selected, press Ctrl+C";
+  }
+  setTimeout(() => { if (btn.isConnected) btn.textContent = "Copy"; }, 1600);
+}
+
+let toastT = 0, toastFn = null;
+function toast(msg, actLabel, fn) {
+  const t = $("toast"), b = $("toastAct");
+  $("toastMsg").textContent = msg; t.hidden = false;
+  if (actLabel && fn) { b.textContent = actLabel; b.hidden = false; toastFn = fn; } else { b.hidden = true; toastFn = null; }
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; toastFn = null; }, actLabel ? 6000 : 3200);
+}
+$("toastAct").addEventListener("click", e => { e.stopPropagation(); const fn = toastFn; $("toast").hidden = true; toastFn = null; if (fn) fn(); });
+
+document.addEventListener("click", onActivate);
+document.addEventListener("keydown", e => {
+  if (e.target.matches && e.target.matches("input, textarea, select")) return;
+  const mod = e.metaKey || e.ctrlKey, k = e.key;
+  if (state.mode === "edit") {
+    if (mod && k.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if (mod && k.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+    if (mod && k.toLowerCase() === "d") { e.preventDefault(); if (state.sel) opDuplicate(); return; }
+    if (e.altKey && (k === "ArrowUp" || k === "ArrowDown")) { e.preventDefault(); if (state.sel) opMove(k === "ArrowUp" ? -1 : 1); return; }
+    if ((k === "Delete" || k === "Backspace") && (state.sel || state.focus)) { e.preventDefault(); opDelete(); return; }
+    if (k === "Enter" && !e.target.closest("button, [role=button]")) {
+      if (state.sel) { e.preventDefault(); startInline("title:" + state.sel); return; }
+      if (state.focus) { e.preventDefault(); startInline("pname:" + state.focus); return; }
+    }
+  }
+  const g = e.target.closest && e.target.closest("#view [data-msg], #view [data-p], #view [data-act]");
+  if (g && (k === "Enter" || k === " ")) { e.preventDefault(); onActivate({ target: g }); return; }
+  if (mod || e.altKey) return;
+  if (["ArrowRight", "ArrowDown", "j"].includes(k)) { e.preventDefault(); step(1); }
+  else if (["ArrowLeft", "ArrowUp", "k"].includes(k)) { e.preventDefault(); step(-1); }
+  else if (k === "+" || k === "=") zoomCenter(1.2);
+  else if (k === "-" || k === "_") zoomCenter(1 / 1.2);
+  else if (k === "0") fit();
+  else if (k === "c" && state.sel && anchorsApi) commentOn("step:" + state.sel, document.querySelector("[data-act='comment']"));
+  else if (k === "e") setMode(state.mode === "edit" ? "view" : "edit");
+  else if (k === "d") { const d = usedDecisions()[0]; if (d) { const i = d.options.findIndex(o => o.id === state.choice[d.id]); setChoice(d.id, d.options[(i + 1) % d.options.length].id); } }
+  else if (k === "Escape") { if (state.sel) { state.sel = null; render(); } else if (state.focus) { state.focus = null; render(); } }
+});
+
+/* ================= Comments (threads are drawn by the viewer; the page anchors them to steps) ================= */
+const COMMENT_ICON = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg>`;
+function commentBtn(anchor, label) {
+  if (!anchorsApi) return "";
+  const kb = anchor.startsWith("step:") ? ` <kbd>C</kbd>` : "";
+  return `<button class="cbtn" type="button" data-act="comment" data-anchor="${esc(anchor)}">${COMMENT_ICON}${esc(label)}${kb}</button>`;
+}
+function parseAnchor(a) { const m = /^(step|participant):([a-z0-9]+)$/.exec(a || ""); return m ? { type: m[1], id: m[2] } : null; }
+function pointFor(anchor) {
+  const a = parseAnchor(anchor); if (!a) return undefined;
+  let dx, dy, inBody;
+  if (a.type === "step") {
+    const m = byId[a.id]; if (!m) return undefined;
+    if (m._y == null) return null;
+    dx = isMsg(m) ? SX + 13 : (m.kind === "divider" ? 14 : cxOf(m.at) + 10); dy = m._y - 10; inBody = true;
+  } else {
+    if (!pById[a.id]) return undefined;
+    dx = cxOf(a.id) + (LANE - 44) / 2 - 6; dy = 36; inBody = false;
+  }
+  const r = svg.getBoundingClientRect(), hh = HEAD_H * view.s;
+  const sx = view.x + dx * view.s, sy = (inBody ? view.y + hh : 0) + dy * view.s;
+  if (!Number.isFinite(sx) || !Number.isFinite(sy)) return null;
+  if (sx < 0 || sx > r.width || sy < (inBody ? hh : 0) || sy > r.height) return null;
+  return { x: r.left + window.scrollX + sx, y: r.top + window.scrollY + sy };
+}
+function schedulePlace() {
+  if (!anchorsApi || placeQueued) return;
+  placeQueued = true;
+  requestAnimationFrame(() => {
+    placeQueued = false;
+    const map = {};
+    threadList.forEach(t => { const p = pointFor(t.anchor); if (p !== undefined) map[t.id] = p; });
+    if (composerAnchor) { const p = pointFor(composerAnchor); if (p !== undefined) map.composer = p; }
+    try { anchorsApi.placed(map); } catch (_) {}
+  });
+}
+function describeAnchor(anchor) {
+  const a = parseAnchor(anchor);
+  if (a.type === "participant") { const p = pById[a.id]; return { label: `Participant · ${p.name}`.slice(0, 120), detail: `${p.name}${p.role ? " (" + p.role + ")" : ""} in the "${FLOW.title}" sequence diagram`.slice(0, 500) }; }
+  const m = byId[a.id], opt = optOf(m.alt);
+  if (!isMsg(m)) return { label: `${KIND[m.kind].label} · ${m.title}`.slice(0, 120), detail: `${KIND[m.kind].label}${m.at ? " at " + pById[m.at].name : ""}${m.kind === "goto" && byId[m.target] ? ", back to step " + (byId[m.target]._n || "?") + " " + byId[m.target].title : ""} (item id ${m.id})`.slice(0, 500) };
+  return {
+    label: `Step ${m._n || "?"} · ${m.title}`.slice(0, 120),
+    detail: `${pById[m.from].name} → ${pById[m.to].name} · ${KIND[m.kind].short}${m.webhook ? " webhook" : ""} · ${epText(m)}${opt ? " · branch: " + (opt.guard || opt.label) : ""} (message id ${m.id})`.slice(0, 500)
+  };
+}
+function commentOn(anchor, fallbackEl) {
+  const a = parseAnchor(anchor);
+  if (!anchorsApi || !a || (a.type === "step" ? !byId[a.id] : !pById[a.id])) return;
+  const at = pointFor(anchor) || (fallbackEl && fallbackEl.isConnected ? fallbackEl : $("side"));
+  composerAnchor = anchor;
+  anchorsApi.compose(anchor, at, describeAnchor(anchor))
+    .then(r => { if (!r || !r.opened) composerAnchor = null; schedulePlace(); })
+    .catch(e => {
+      composerAnchor = null;
+      const c = e && e.code;
+      if (["forbidden", "not_granted", "capability_disabled", "capability_removed", "unavailable"].includes(c)) { anchorsApi = null; renderSide(); toast("Comments aren't available in this view."); }
+      else if (c === "rate_limited") toast("Too many comments at once. Try again in a moment.");
+      else toast("Couldn't open the comment box. Try again.");
+    });
+}
+function revealAnchor(anchor) {
+  const a = parseAnchor(anchor); if (!a) return;
+  if (a.type === "step" && byId[a.id]) {
+    const m = byId[a.id];
+    if (m.alt && decById(m.alt.d)) state.choice[m.alt.d] = m.alt.o;
+    select(m.id);
+  } else if (a.type === "participant" && pById[a.id]) { state.focus = a.id; state.sel = null; render(); }
+}
+(async () => {
+  try {
+    const cm = window.claude && window.claude.use ? await window.claude.use("comments") : null;
+    if (!cm || typeof cm.customAnchors !== "function") return;
+    anchorsApi = await cm.customAnchors({
+      mode(on) { commentMode = on; document.body.classList.toggle("commenting", on); if (!on) threadList = []; schedulePlace(); },
+      threads(list) { threadList = Array.isArray(list) ? list : []; schedulePlace(); },
+      reveal(id) { const t = threadList.find(x => x.id === id); if (t) revealAnchor(t.anchor); },
+      composing(open) { if (!open) composerAnchor = null; schedulePlace(); }
+    });
+    renderSide(); schedulePlace();
+  } catch (_) { anchorsApi = null; }
+})();
+
+/* ================= Boot ================= */
+rebuild();
+hist = [ser()]; hIdx = 0;
+paintThemeBtn();
+render();
+let fitted = false, lastW = 0;
+new ResizeObserver(() => {
+  const { w } = vpSize(); if (!w || w === lastW) return;
+  if (!fitted) { fitted = true; fit(); } else applyView();
+  lastW = w;
+}).observe($("canvas"));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { renderCanvas(); });
+</script>

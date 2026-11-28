@@ -13,8 +13,11 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
       `tests/api.test.mjs` (37 checks). Measured: ~83 MB idle, ~113 MB peak
       with a 64 MB heap cap, not the ~50 MB first estimated; any Node server
       costs about this on the box. Next: owner's call on hosting given that
-      number: asked the droplet agent (letter 2026-11-28) whether there is room.
-      Then the client UI and the CI release step.
+      number: the droplet agent said yes (port 3007, MemoryMax=160M). The API
+      ships with every deploy (scripts/deploy-server.sh) and answered health
+      on 3007 on 2026-11-28; Caddy routes requested. Next: the app side, i.e.
+      sign-in (email + passkey), My demos with autosave and 409 handling,
+      the share dialog, the gallery page and /d/ links.
       from: owner, accounts request, 2026-11-28
 - [ ] Detect an outdated saved copy and offer the new example (the owner hit
       this on 2026-11-28 and had to reset by hand).

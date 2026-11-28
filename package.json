@@ -4,11 +4,21 @@
   "description": "Interactive sequence diagrams for presales demos",
   "scripts": {
     "build": "bash scripts/build.sh",
-    "test": "node tests/editor.test.js",
-    "catalog": "node scripts/build-catalog.mjs"
+    "test": "node tests/editor.test.js && node tests/api.test.mjs",
+    "catalog": "node scripts/build-catalog.mjs",
+    "test:editor": "node tests/editor.test.js",
+    "test:api": "node tests/api.test.mjs",
+    "dev:api": "SERVE_STATIC=1 node server/index.mjs"
   },
   "devDependencies": {
     "jsdom": "26.1.0",
     "yaml": "2.9.1"
+  },
+  "dependencies": {
+    "@auth/express": "0.12.3",
+    "@simplewebauthn/browser": "9.0.1",
+    "@simplewebauthn/server": "9.0.3",
+    "better-sqlite3": "13.1.1",
+    "express": "5.1.0"
   }
 }

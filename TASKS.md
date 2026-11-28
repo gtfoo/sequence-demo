@@ -5,9 +5,16 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
 
 ## Open
 
-- [ ] **Workspaces, access and sharing**, so a team can edit one flow. The
-      owner deferred this on 2026-11-28; edits are per-browser until then.
-      from: owner, in the build session, 2026-11-28
+- [ ] **Accounts and sharing (in progress).** Owner's decisions, 2026-11-28:
+      the shareable unit is a **Demo**; sign-in optional like fluent (magic
+      link + passkeys); v1 sharing = view-only link, public gallery, invite to
+      one demo by email (no team workspaces yet); a small API rather than Next.
+      Done: `server/` (Express + Auth.js + SQLite, ported from fluent) and
+      `tests/api.test.mjs` (37 checks). Measured: ~83 MB idle, ~113 MB peak
+      with a 64 MB heap cap, not the ~50 MB first estimated; any Node server
+      costs about this on the box. Next: owner's call on hosting given that
+      number, then the droplet allocation letter, the client UI, CI release.
+      from: owner, accounts request, 2026-11-28
 - [ ] Detect an outdated saved copy and offer the new example (the owner hit
       this on 2026-11-28 and had to reset by hand).
       from: owner, in the build session, 2026-11-28

@@ -1,0 +1,72 @@
+# Nightly: rebuild the API catalogs from each vendor's published spec (and, for
+# Claude, its API reference pages). If anything changed, run the tests against
+# the new catalogs, commit them, and start a deploy.
+#
+# A push made with GITHUB_TOKEN does not trigger other workflows, so the deploy
+# is started explicitly with workflow_dispatch, which is allowed.
+name: refresh-catalog
+
+on:
+  schedule:
+    - cron: "23 18 * * *"   # daily, 02:23 in Singapore
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: refresh-catalog
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.23.2"
+          cache: npm
+
+      - run: npm ci
+
+      # The builder keeps a vendor's previous catalog when that vendor fails,
+      # so one broken upstream never blanks the others. It exits 1 to say so.
+      - name: Rebuild catalogs
+        id: build
+        run: node scripts/build-catalog.mjs || echo "partial=true" >> "$GITHUB_OUTPUT"
+
+      - name: Anything changed?
+        id: diff
+        run: |
+          if git diff --quiet -- catalog; then
+            echo "no upstream changes"; echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --stat -- catalog; echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test against the new catalogs
+        if: steps.diff.outputs.changed == 'true'
+        run: npm test
+
+      - name: Commit and deploy
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          summary=$(node -e 'const i=require("./catalog/index.json"); console.log(i.vendors.map(v => v.id + " " + v.operations).join(", "))')
+          git add catalog
+          git commit -m "Refresh API catalogs: $summary"
+          git push
+          gh workflow run deploy --ref main
+
+      - name: Report vendors that failed
+        if: steps.build.outputs.partial == 'true'
+        run: |
+          echo "One or more vendors could not be rebuilt; their previous catalogs were kept. See 'Rebuild catalogs' above."
+          exit 1

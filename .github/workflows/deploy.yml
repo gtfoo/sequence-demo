@@ -100,3 +100,8 @@ jobs:
             echo "served page differs from this build"; exit 1
           fi
           echo "served page matches this build ($(wc -c < served.html) bytes)"
+          # The API picker loads these on demand; check one is served exactly as built.
+          code=$(curl -s -o served-index.json -w '%{http_code}' "${URL}catalog/index.json")
+          [ "$code" = 200 ] || { echo "catalog/index.json -> $code"; exit 1; }
+          [ "$(sha256sum < served-index.json)" = "$(sha256sum < out/catalog/index.json)" ] || { echo "served catalog differs from this build"; exit 1; }
+          echo "catalog/index.json matches this build"

@@ -14,6 +14,14 @@ const dom = new JSDOM("<!doctype html><html><head></head><body>" + html + "</bod
     w.Element.prototype.getBoundingClientRect = function () { return { left: 0, top: 0, width: 1000, height: 700, right: 1000, bottom: 700 }; };
     w.Element.prototype.setPointerCapture = function () {};
     w.addEventListener("error", e => errors.push(e.message));
+    // serve catalog/*.json from the repo, as the deployed site does
+    w.fetch = async url => {
+      const m = /^catalog\/([a-z0-9]+)\.json$/.exec(String(url));
+      const file = m && path.join(__dirname, "..", "catalog", m[1] + ".json");
+      if (!file || !fs.existsSync(file)) return { ok: false, status: 404, json: async () => { throw new Error("404"); } };
+      const text = fs.readFileSync(file, "utf8");
+      return { ok: true, status: 200, json: async () => JSON.parse(text) };
+    };
   }
 });
 const w = dom.window, d = w.document, E = s => w.eval(s);
@@ -35,19 +43,19 @@ setTimeout(() => {
     ok(E('byId.m2.kind') === "async", "toolbar changes type");
     click(d.getElementById("undoBtn"));
     ok(E('byId.m2.kind') === "request", "undo restores type");
-    // draw a new message from customer to stripe in the add zone
+    // draw a new message from customer to the merchant backend (no catalog, so the title editor opens) in the add zone
     const addY = E("LAYOUT.addTop") + 30;
-    const [sx, sy] = toClient(E('cxOf("customer")'), addY), [tx] = toClient(E('cxOf("stripe")'), addY);
+    const [sx, sy] = toClient(E('cxOf("customer")'), addY), [tx] = toClient(E('cxOf("backend")'), addY);
     const lane = d.querySelector('.lane-hit[data-lane="customer"]');
     const svg = d.getElementById("view");
     ptr("pointerdown", lane, sx, sy); ptr("pointermove", svg, sx + 30, sy); ptr("pointermove", svg, tx, sy);
-    ok(/Customer → Stripe/.test(d.getElementById("ghostG").innerHTML), "ghost arrow while dragging");
+    ok(/Customer → Merchant backend/.test(d.getElementById("ghostG").innerHTML), "ghost arrow while dragging");
     ptr("pointerup", svg, tx, sy);
     const nid = E("state.sel"), nm = E(`byId["${nid}"]`), L = () => E("FLOW.messages.map(m=>m.id)");
     const last2 = L().slice(-2);
-    ok(nm && nm.from === "customer" && nm.to === "stripe" && last2[0] === nid, "lane drag creates request at end");
+    ok(nm && nm.from === "customer" && nm.to === "backend" && last2[0] === nid, "lane drag creates request at end");
     const rid = last2[1], rr = E(`byId["${rid}"]`);
-    ok(rr.kind === "response" && rr.pair === nid && rr.from === "stripe" && rr.to === "customer", "response auto-created and paired");
+    ok(rr.kind === "response" && rr.pair === nid && rr.from === "backend" && rr.to === "customer", "response auto-created and paired");
     ok(d.querySelectorAll('#bodyG rect.act').length > 0 && /Ask|New request/.test(d.getElementById("bodyG").innerHTML), "pair drawn");
     const inl = d.getElementById("inline");
     ok(!inl.hidden && inl.value === "New request", "inline title editor opens");
@@ -257,8 +265,63 @@ setTimeout(() => {
     const s = w.localStorage.getItem("sequence-demo:flow:v1"); const f = JSON.parse(s);
     ok(E("normalizeFlow(JSON.parse(localStorage.getItem('sequence-demo:flow:v1'))).messages.length") === f.messages.length, "stored flow re-normalizes");
   } catch (e) { errors.push("TEST " + e.stack); }
-  console.log(errors.length ? "ERRORS:\n" + errors.join("\n") : "no runtime errors");
-  if (errors.length) process.exitCode = 1;
-  console.log(`${passed} passed, ${failed} failed`);
-  process.exit();
+  catalogTests().catch(e => errors.push("TEST " + e.stack)).finally(() => {
+    console.log(errors.length ? "ERRORS:\n" + errors.join("\n") : "no runtime errors");
+    if (errors.length) process.exitCode = 1;
+    console.log(`${passed} passed, ${failed} failed`);
+    process.exit();
+  });
 }, 50);
+
+// The API catalog picker: typeahead search, keyboard and mouse selection, and filling a step.
+const tick = (ms = 20) => new Promise(r => setTimeout(r, ms));
+async function catalogTests() {
+  const type = (el, v) => { el.value = v; el.dispatchEvent(new w.Event("input", { bubbles: true })); };
+  const key = (el, k) => el.dispatchEvent(new w.KeyboardEvent("keydown", { key: k, bubbles: true }));
+  E("FLOW = normalizeFlow(buildFullExample()); state.sel = null; state.focus = null; state.choice = {}; commit(); render()");
+  ok(E("pById.stripe.api") === "stripe", "example links the Stripe participant to the Stripe catalog");
+  click(d.getElementById("modeEdit"));
+  click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+  const vsel = d.getElementById("api-vendor"), search = d.getElementById("api-search");
+  ok(vsel && vsel.value === "stripe" && !search.disabled, "a step sent to Stripe defaults to the Stripe catalog");
+  type(search, "account"); await tick(60);
+  const opts = [...d.querySelectorAll("#api-list .api-opt")];
+  ok(opts.length > 10 && opts.every(li => /account/i.test(li.textContent)), `typing "account" lists matching endpoints as you type (${opts.length})`);
+  ok(d.querySelector("#api-list mark") && /match/.test(d.getElementById("api-status").textContent), "matches are highlighted and counted");
+  type(search, "create an account"); await tick();
+  const first = d.querySelector("#api-list .api-opt");
+  ok(first && /\/v1\/accounts\b/.test(first.textContent) && /Create an account/.test(first.textContent), "several words narrow to the right endpoint first");
+  key(d.getElementById("api-search"), "ArrowDown"); key(d.getElementById("api-search"), "ArrowUp");
+  key(d.getElementById("api-search"), "Enter"); await tick();
+  ok(E("byId.m2.method") === "POST" && E("byId.m2.path") === "/v1/accounts" && E("byId.m2.format") === "form" && E("byId.m2.body.some(([k]) => k === 'country')"), "Enter fills method, path and an example form body");
+  ok(E("byId.m2.headers.Authorization").startsWith("Bearer sk_test_") && E("byId.m2.api.op") === "PostAccounts", "fills the vendor's headers and records where the step came from");
+  ok(E("byId.m3.body.object") === "account" && E("byId.m3.status") === "200 OK" && E("byId.m3.title") === "PaymentIntent created", "the paired response gets Stripe's example object; a custom title is kept");
+  ok(/From the/.test(d.getElementById("side").textContent), "the editor shows the endpoint's provenance");
+  // mouse selection, another vendor, and a binary response
+  click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+  { const vs = d.getElementById("api-vendor"); vs.value = "elevenlabs"; vs.dispatchEvent(new w.Event("change", { bubbles: true })); }
+  await tick(60);
+  type(d.getElementById("api-search"), "text to speech"); await tick();
+  const tts = [...d.querySelectorAll("#api-list .api-opt")].find(li => /\/v1\/text-to-speech\/\{voice_id\}$/.test(li.querySelector(".api-p").textContent.trim()));
+  ok(!!tts, "switching vendor searches the ElevenLabs catalog");
+  click(tts); await tick();
+  ok(E("byId.m2.path").startsWith("/v1/text-to-speech/") && E("byId.m2.format") === "json" && E("typeof byId.m2.body.text") === "string", "click fills a JSON body");
+  ok(E("byId.m3.format") === "fields" && /audio/.test(E("byId.m3.headers['Content-Type']")), "an audio response is shown as a binary stream, not JSON");
+  click(d.getElementById("undoBtn")); click(d.getElementById("undoBtn"));
+  ok(E("byId.m2.path") === "/v1/payment_intents", "undo restores the original step");
+  // drawing a new arrow to a participant with a catalog goes straight to the search
+  const addY = E("LAYOUT.addTop") + 30, svg = d.getElementById("view");
+  const [sx, sy] = toClient(E('cxOf("backend")'), addY), [tx] = toClient(E('cxOf("stripe")'), addY);
+  ptr("pointerdown", d.querySelector('.lane-hit[data-lane="backend"]'), sx, sy); ptr("pointermove", svg, sx + 30, sy); ptr("pointermove", svg, tx, sy); ptr("pointerup", svg, tx, sy);
+  await tick(40);
+  ok(d.activeElement && d.activeElement.id === "api-search" && d.getElementById("inline").hidden, "a new arrow to Stripe focuses the endpoint search");
+  type(d.activeElement, "create a refund"); await tick();
+  key(d.getElementById("api-search"), "Enter"); await tick();
+  const nid = E("state.sel");
+  ok(E(`byId["${nid}"].title`) === "Create a refund" && E(`byId["${nid}"].path`) === "/v1/refunds" && E(`pairOf(byId["${nid}"]).body.object`) === "refund", "a new step takes the endpoint's title, and its auto-created response the example refund");
+  // every vendor catalog loads and searches
+  for (const [v, q] of [["anthropic", "message"], ["openai", "chat"], ["twilio", "message"], ["alpaca", "order"], ["cybersource", "payment"], ["elevenlabs", "voice"]]) {
+    E(`loadVendor("${v}")`); await tick(80);
+    ok(E(`CAT.vendors["${v}"] && searchCatalog(CAT.vendors["${v}"], "${q}").length > 0`), `${v} catalog loads and "${q}" finds endpoints`);
+  }
+}

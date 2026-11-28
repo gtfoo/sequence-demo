@@ -9,6 +9,12 @@ Interactive sequence diagrams for presales demos.
 - **Edit:** drag between lifelines to add a call (its response is added for
   you), drag to reorder, double-click any text to rename. The sidebar holds the
   details: endpoints, headers, bodies, branches, participants and flows.
+- **API catalogs:** pick an endpoint instead of typing it. Choose Stripe,
+  Claude, OpenAI, ElevenLabs, Twilio, Alpaca or CyberSource, type a few
+  letters, and the matching endpoints appear as you type. Picking one fills
+  the method, path, headers, an example request and the response. The
+  catalogs are rebuilt nightly from each vendor's published spec
+  (`npm run catalog`).
 - **Notation:** UML conventions. Solid line and filled head for a synchronous
   request, dashed line and open head for a response, open head for async,
   activation bars, `alt` frames that can nest, End markers and Go back loops.

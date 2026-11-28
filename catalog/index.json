@@ -1,0 +1,67 @@
+{
+  "vendors": [
+    {
+      "id": "stripe",
+      "name": "Stripe",
+      "version": "2026-09-30.endive",
+      "operations": 612,
+      "source": "https://github.com/stripe/openapi",
+      "license": "MIT (Stripe, Inc.)",
+      "file": "catalog/stripe.json"
+    },
+    {
+      "id": "anthropic",
+      "name": "Claude (Anthropic)",
+      "version": "2026-10-21",
+      "operations": 328,
+      "source": "https://platform.claude.com/llms.txt",
+      "license": "From Anthropic's public API reference; no downloadable spec is published",
+      "file": "catalog/anthropic.json"
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI (ChatGPT API)",
+      "version": "2.3.0",
+      "operations": 371,
+      "source": "https://github.com/openai/openai-openapi",
+      "license": "MIT (OpenAI)",
+      "file": "catalog/openai.json"
+    },
+    {
+      "id": "elevenlabs",
+      "name": "ElevenLabs",
+      "version": "1.0",
+      "operations": 546,
+      "source": "https://api.elevenlabs.io/openapi.json",
+      "license": "Published by ElevenLabs; no licence stated",
+      "file": "catalog/elevenlabs.json"
+    },
+    {
+      "id": "twilio",
+      "name": "Twilio",
+      "version": "1.0.0 · 1.0.0",
+      "operations": 254,
+      "source": "https://github.com/twilio/twilio-oai",
+      "license": "MIT (Twilio)",
+      "file": "catalog/twilio.json"
+    },
+    {
+      "id": "alpaca",
+      "name": "Alpaca",
+      "version": "2.0.1 · 1.1.1 · 1.1",
+      "operations": 219,
+      "source": "https://docs.alpaca.markets/us/v1.1/openapi/",
+      "license": "Published by Alpaca; no licence stated",
+      "file": "catalog/alpaca.json"
+    },
+    {
+      "id": "cybersource",
+      "name": "CyberSource",
+      "version": "0.0.1",
+      "operations": 220,
+      "source": "https://github.com/CyberSource/cybersource-rest-client-node",
+      "license": "Published by CyberSource in its SDK; licence not asserted",
+      "file": "catalog/cybersource.json"
+    }
+  ]
+}

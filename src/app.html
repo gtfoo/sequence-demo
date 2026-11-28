@@ -262,6 +262,24 @@ body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transpa
 .addmenu { display: inline-flex; align-items: center; gap: 2px; font-size: 11.5px; color: var(--muted); padding-left: 4px; white-space: nowrap; }
 .tb-label { font-size: 12px; font-weight: 600; color: var(--fg-2); padding: 0 6px; white-space: nowrap; }
 
+
+/* API catalog picker */
+.apipick { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--bg) 55%, var(--panel)); }
+.api-row { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 6px; }
+.api-row select, .api-row input { width: 100%; box-sizing: border-box; border: 1px solid var(--line-2); border-radius: 7px; padding: 6px 9px; background: var(--panel); color: var(--fg); font: 400 13px var(--sans); min-width: 0; }
+.api-row input:focus, .api-row select:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.api-status { font-size: 11.5px; color: var(--muted); min-height: 1em; }
+.api-list { list-style: none; margin: 0; padding: 4px; max-height: 320px; overflow: auto; border: 1px solid var(--line-2); border-radius: 8px; background: var(--panel); }
+.api-opt { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 1px 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.api-opt:hover, .api-opt.on { background: var(--sel); }
+.api-m { grid-row: 1 / span 2; font: 600 10.5px var(--mono); letter-spacing: .03em; padding-top: 2px; }
+.m-get { color: var(--c-blue); } .m-post { color: var(--c-teal); } .m-delete { color: var(--c-red); } .m-put, .m-patch { color: var(--c-amber); }
+.api-p { font: 500 12px var(--mono); color: var(--fg); overflow-wrap: anywhere; }
+.api-s { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.api-s em { font-style: normal; font-size: 10.5px; padding: 0 5px; border-radius: 4px; background: var(--code-bg); color: var(--fg-2); }
+.api-opt mark { background: color-mix(in srgb, var(--c-amber) 28%, transparent); color: inherit; border-radius: 2px; }
+.api-prov { font-size: 11.5px; color: var(--muted); }
+.api-prov code { font-family: var(--mono); font-size: 11px; }
 /* Sidebar */
 .side { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; min-height: 0; }
 .side-inner {
@@ -776,7 +794,7 @@ function buildExample() {
     version: 1,
     title: "Card payment with Stripe",
     summary: "A customer pays $49.99 by card. The merchant backend creates a PaymentIntent, the merchant frontend renders Stripe's card iframe and confirms the payment directly with Stripe, and the issuer asks for a 3D Secure challenge.",
-    participants: EX_PARTICIPANTS.map(p => ({ ...p, color: colors[p.id] || "slate" })),
+    participants: EX_PARTICIPANTS.map(p => ({ ...p, color: colors[p.id] || "slate", ...(p.id === "stripe" ? { api: "stripe" } : {}) })),
     groups: Object.entries(EX_GROUPS).map(([id, g]) => ({ id, label: g.label })),
     decisions: [{ id: "3ds", question: "3DS outcome?", options: Object.entries(EX_OUTCOMES).map(([id, o]) => ({ id, label: o.label, guard: o.guard, tone: o.cls, desc: descs[id] || "" })) }],
     messages: EX_MSGS.map(m => {
@@ -884,6 +902,7 @@ function normalizeFlow(f) {
     const np = { ...p, id, name: String(p.name || "Participant"), sub: String(p.sub || ""), role: String(p.role || ""), desc: String(p.desc || ""),
       color: COLOR_NAMES.includes(p.color) ? p.color : "slate", checklist: Array.isArray(p.checklist) ? p.checklist.map(String) : [] };
     if (!gIds.has(safeId(p.group))) delete np.group; else np.group = safeId(p.group);
+    if (typeof p.api === "string" && /^[a-z0-9]+$/.test(p.api)) np.api = p.api; else delete np.api;
     out.participants.push(np);
   });
   (Array.isArray(f.decisions) ? f.decisions : []).forEach(d => {
@@ -1454,7 +1473,8 @@ function finishGesture(e) {
     inheritContext(m, slot); insertAt(m, slot);
     const r = autoPair(m);
     state.sel = m.id; state.focus = null; commit(); render();
-    startInline("title:" + m.id, r ? "title:" + r.id : null);
+    // drawn to or from an API with a catalog: go straight to the endpoint search instead of typing a title
+    if (pById[to].api || pById[from].api) focusApiSearch(); else startInline("title:" + m.id, r ? "title:" + r.id : null);
   } else if (gest.kind === "reorder") {
     const m = byId[gest.id], blk = gest.block, last = blk[blk.length - 1], slot = slotAt(d.y, gest.ex);
     if (slot.above === VIS[VIS.indexOf(m) - 1] && slot.below === VIS[VIS.indexOf(last) + 1]) return;
@@ -2020,7 +2040,7 @@ function sideEditMessage(m) {
       ${m.kind === "response"
         ? `<div class="row2">${fld("Status", inp("msg", "status", m.status || "", 'placeholder="200 OK"'))}${fld("Summary", inp("msg", "path", m.path || "", 'placeholder="PaymentIntent"'))}</div>
            ${fld("Responds to", dropdown("msg", "pair", [["", "Nothing (unpaired)"], ...reqs.map(r => [r.id, `${r._n ? "Step " + r._n + " · " : "Hidden · "}${r.title}`])], m.pair || ""))}`
-        : `<div class="row2 r-method">${fld("Method", inp("msg", "method", m.method || "", 'placeholder="POST"'))}${fld("Path or endpoint", inp("msg", "path", m.path || "", 'placeholder="/v1/…"'))}</div>
+        : `${apiPicker(m)}<div class="row2 r-method">${fld("Method", inp("msg", "method", m.method || "", 'placeholder="POST"'))}${fld("Path or endpoint", inp("msg", "path", m.path || "", 'placeholder="/v1/…"'))}</div>
            ${m.kind === "request" ? (pair ? `<button class="pairlink" type="button" data-msg="${pair.id}"><span>Response · step ${pair._n}</span><b>${esc(pair.title)} &rarr;</b></button>` : `<button class="btn" type="button" data-act="add-response">+ Add response arrow</button>`) : ""}`}
       ${fld("Label on the diagram", inp("msg", "ep", m.ep || "", `placeholder="${esc(epText({ ...m, ep: undefined }) || "Shown under the arrow")}"`), "Leave empty to show the method and path")}
       <div class="row2">${fld("Section", inp("msg", "section", m.section || "", 'list="secList"'))}${fld("Branch", dropdown("msg", "alt", altOpts, altVal(m)))}</div>
@@ -2043,6 +2063,7 @@ function sideEditParticipant(p) {
       ${fld("Name", inp("p", "name", p.name))}
       <div class="row2">${fld("Subtitle", inp("p", "sub", p.sub || ""))}${fld("Role", inp("p", "role", p.role || ""))}</div>
       ${fldG("Colour", `<div class="swatches" role="group" aria-label="Colour">${COLOR_NAMES.map(c => `<button type="button" class="sw${p.color === c ? " on" : ""}" style="${pcol(c)}" data-act="pcolor" data-v="${c}" aria-label="${c}" aria-pressed="${p.color === c}"></button>`).join("")}</div>`)}
+      ${fld("API catalog", dropdown("p", "api", [["", "None"], ...vendorList().map(x => [x.id, x.name])], p.api || ""), "Steps sent to or from this participant search this API first")}
       ${fld("Group", dropdown("p", "group", [["", "No group"], ...FLOW.groups.map(g => [g.id, g.label]), ["__new", "+ New group"]], p.group || ""), "Participants in a group get a shared label above them")}
       ${fld("Description", tarea("p", "desc", p.desc || "", 3))}
       ${fld("Checklist heading", inp("p", "checkTitle", p.checkTitle || "", 'placeholder="What this system must do"'))}
@@ -2111,6 +2132,178 @@ function sideEditOverview() {
         <button class="btn btn-primary" type="button" data-act="import-load">Load this flow</button>
       </div>
     </section>`;
+}
+
+/* ================= API catalogs: typeahead endpoint picker ================= */
+// catalog/<vendor>.json is built by scripts/build-catalog.mjs and loaded on first use.
+const VENDORS_FALLBACK = [
+  { id: "stripe", name: "Stripe" }, { id: "anthropic", name: "Claude (Anthropic)" }, { id: "openai", name: "OpenAI (ChatGPT API)" },
+  { id: "elevenlabs", name: "ElevenLabs" }, { id: "twilio", name: "Twilio" }, { id: "alpaca", name: "Alpaca" }, { id: "cybersource", name: "CyberSource" }
+];
+const CAT = { index: null, vendors: {}, loading: {}, failed: {} };
+const api = { vendor: "", query: "", results: [], active: 0, msg: null };
+const vendorList = () => (CAT.index && CAT.index.vendors && CAT.index.vendors.length ? CAT.index.vendors : VENDORS_FALLBACK);
+const vendorName = id => (vendorList().find(v => v.id === id) || {}).name || id;
+function loadIndex() {
+  if (CAT.index || CAT.loading.__index || typeof fetch !== "function") return;
+  CAT.loading.__index = fetch("catalog/index.json").then(r => r.ok ? r.json() : null).then(j => { if (j && Array.isArray(j.vendors)) { CAT.index = j; refreshVendorSelect(); } }).catch(() => {});
+}
+function loadVendor(id) {
+  if (!id) return Promise.resolve(null);
+  if (CAT.vendors[id]) return Promise.resolve(CAT.vendors[id]);
+  if (typeof fetch !== "function") { CAT.failed[id] = "this browser can't load files"; return Promise.resolve(null); }
+  if (!CAT.loading[id]) {
+    CAT.loading[id] = fetch(`catalog/${id}.json`).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(j => { CAT.vendors[id] = j; delete CAT.failed[id]; return j; })
+      .catch(e => { CAT.failed[id] = e.message || "unavailable"; delete CAT.loading[id]; return null; });
+  }
+  return CAT.loading[id];
+}
+function defaultVendor(m) {
+  const to = pById[m.to] || {}, from = pById[m.from] || {};
+  return (m.api && m.api.vendor) || to.api || from.api || api.vendor || "";
+}
+function apiPicker(m) {
+  loadIndex();
+  const v = defaultVendor(m);
+  if (api.msg !== m.id) { api.msg = m.id; api.query = ""; api.results = []; api.active = 0; }
+  api.vendor = v;
+  const opts = [["", "Choose an API…"], ...vendorList().map(x => [x.id, x.operations ? `${x.name} (${x.operations})` : x.name])];
+  const prov = m.api && m.api.op ? `<div class="api-prov">From the <b>${esc(vendorName(m.api.vendor))}</b> catalog · <code>${esc(m.api.method || "")} ${esc(m.api.path || "")}</code>${m.api.version ? ` · ${esc(m.api.version)}` : ""}</div>` : "";
+  return `<div class="apipick" id="apipick">
+    <span class="fl">Pick an endpoint from an API catalog</span>
+    <div class="api-row">
+      <select id="api-vendor" aria-label="API catalog">${opts.map(([val, lab]) => `<option value="${esc(val)}"${val === v ? " selected" : ""}>${esc(lab)}</option>`).join("")}</select>
+      <input id="api-search" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="api-list" autocomplete="off" spellcheck="false"
+        placeholder="${v ? `Search ${esc(vendorName(v))}, e.g. ${v === "stripe" ? "account" : v === "anthropic" ? "message" : v === "openai" ? "chat" : v === "twilio" ? "message" : v === "alpaca" ? "order" : v === "elevenlabs" ? "speech" : "payment"}` : "Choose an API first"}"
+        value="${esc(api.query)}"${v ? "" : " disabled"}>
+    </div>
+    <div class="api-status" id="api-status" aria-live="polite"></div>
+    <ul class="api-list" id="api-list" role="listbox" aria-label="Matching endpoints" hidden></ul>
+    ${prov || `<span class="fh">Fills the method, path, headers, an example request and the response.</span>`}
+  </div>`;
+}
+function refreshVendorSelect() {
+  const sel = $("api-vendor"); if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = [["", "Choose an API…"], ...vendorList().map(x => [x.id, x.operations ? `${x.name} (${x.operations})` : x.name])]
+    .map(([val, lab]) => `<option value="${esc(val)}"${val === cur ? " selected" : ""}>${esc(lab)}</option>`).join("");
+}
+function searchCatalog(cat, q) {
+  const query = q.trim().toLowerCase(); if (!query) return [];
+  const terms = query.split(/\s+/).filter(Boolean), out = [];
+  for (const o of cat.operations) {
+    const p = o.path.toLowerCase(), s = (o.summary || "").toLowerCase();
+    const hay = `${o.method.toLowerCase()} ${p} ${s} ${(o.group || "").toLowerCase()} ${(o.api || "").toLowerCase()}`;
+    if (!terms.every(t => hay.includes(t))) continue;
+    let score = p.includes(query) ? 0 : s.includes(query) ? 1 : 2;
+    if (s.startsWith(query)) score -= 0.5;
+    out.push([score + p.length / 1000 + (o.beta ? 0.4 : 0), o]);
+  }
+  return out.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
+function markTerms(text, terms) {
+  const t = String(text || ""), low = t.toLowerCase(), hit = new Array(t.length).fill(false);
+  for (const term of terms) { if (!term) continue; let i = low.indexOf(term); while (i >= 0) { for (let k = i; k < i + term.length; k++) hit[k] = true; i = low.indexOf(term, i + term.length); } }
+  let out = "", on = false;
+  for (let i = 0; i < t.length; i++) { if (hit[i] !== on) { out += hit[i] ? "<mark>" : "</mark>"; on = hit[i]; } out += esc(t[i]); }
+  return out + (on ? "</mark>" : "");
+}
+const MAX_SHOWN = 60;
+function renderApiResults() {
+  const list = $("api-list"), status = $("api-status"), input = $("api-search"); if (!list || !status) return;
+  const v = api.vendor, cat = CAT.vendors[v];
+  if (!v) { list.hidden = true; status.textContent = ""; return; }
+  if (!cat) {
+    list.hidden = true;
+    status.textContent = CAT.failed[v] ? `Couldn't load the ${vendorName(v)} catalog (${CAT.failed[v]}). It loads on the deployed site and in the preview.` : `Loading ${vendorName(v)} endpoints…`;
+    return;
+  }
+  if (!api.query.trim()) { list.hidden = true; status.textContent = `${cat.operations.length} ${vendorName(v)} endpoints. Start typing to search.`; if (input) input.setAttribute("aria-expanded", "false"); return; }
+  const terms = api.query.trim().toLowerCase().split(/\s+/), shown = api.results.slice(0, MAX_SHOWN);
+  status.textContent = api.results.length ? `${api.results.length} match${api.results.length === 1 ? "" : "es"}${api.results.length > MAX_SHOWN ? `, showing ${MAX_SHOWN}; keep typing to narrow` : ""}` : `No ${vendorName(v)} endpoint matches "${api.query.trim()}".`;
+  api.active = Math.min(api.active, Math.max(0, shown.length - 1));
+  list.innerHTML = shown.map((o, i) => `<li role="option" id="api-opt-${i}" class="api-opt${i === api.active ? " on" : ""}" aria-selected="${i === api.active}" data-op="${esc(o.id)}">
+      <span class="api-m m-${o.method.toLowerCase()}">${o.method}</span>
+      <span class="api-p">${markTerms(o.path, terms)}</span>
+      <span class="api-s">${markTerms(o.summary, terms)}${o.api ? ` <em>${esc(o.api)}</em>` : ""}${o.beta ? ` <em>beta</em>` : ""}</span>
+    </li>`).join("");
+  list.hidden = !shown.length;
+  if (input) { input.setAttribute("aria-expanded", String(!!shown.length)); if (shown.length) input.setAttribute("aria-activedescendant", `api-opt-${api.active}`); else input.removeAttribute("aria-activedescendant"); }
+  const act = $(`api-opt-${api.active}`); if (act && act.scrollIntoView) act.scrollIntoView({ block: "nearest" });
+}
+function runApiSearch() {
+  const cat = CAT.vendors[api.vendor];
+  api.results = cat ? searchCatalog(cat, api.query) : [];
+  api.active = 0;
+  renderApiResults();
+}
+function onApiVendor(v) {
+  api.vendor = v; api.results = [];
+  const input = $("api-search");
+  if (input) { input.disabled = !v; input.placeholder = v ? `Search ${vendorName(v)}` : "Choose an API first"; }
+  renderApiResults();
+  loadVendor(v).then(() => { if (api.vendor === v) { runApiSearch(); if (input && v) input.focus(); } });
+}
+function onApiInput(value) {
+  api.query = value;
+  if (!CAT.vendors[api.vendor]) { renderApiResults(); loadVendor(api.vendor).then(() => runApiSearch()); return; }
+  runApiSearch();
+}
+function onApiKey(e) {
+  const n = Math.min(api.results.length, MAX_SHOWN);
+  if (e.key === "ArrowDown" && n) { e.preventDefault(); api.active = (api.active + 1) % n; renderApiResults(); }
+  else if (e.key === "ArrowUp" && n) { e.preventDefault(); api.active = (api.active - 1 + n) % n; renderApiResults(); }
+  else if (e.key === "Enter" && n) { e.preventDefault(); applyCatalogOp(api.results[api.active].id); }
+  else if (e.key === "Escape") { e.preventDefault(); api.query = ""; e.target.value = ""; runApiSearch(); }
+}
+function focusApiSearch() { const el = $("api-search"); if (el && !el.disabled) { el.focus(); loadVendor(api.vendor).then(renderApiResults); } }
+
+const cloneJSON = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+function catalogResponse(cat, op) {
+  if (op.response_type && !/json/.test(op.response_type)) return { format: "fields", body: [["Content-Type", op.response_type], ["Body", `binary ${op.response_type.split("/")[0]} stream`]], type: op.response_type };
+  let body = op.response;
+  if (body == null && op.returns) {
+    const ex = cat.examples ? cat.examples[op.returns.resource] : undefined;
+    if (op.returns.shape === "list") body = { object: "list", data: ex ? [ex] : [], has_more: false, url: op.path };
+    else if (op.returns.shape === "search") body = { object: "search_result", data: ex ? [ex] : [], has_more: false, next_page: null, url: op.path };
+    else body = ex;
+  }
+  return body == null ? { format: "none", type: null } : { format: "json", body: cloneJSON(body), type: op.response_type || "application/json" };
+}
+const PLACEHOLDER_TITLES = /^(New request|New message|Response|Acknowledge|Untitled)?$/;
+function applyCatalogOp(opId) {
+  const m = byId[state.sel], cat = CAT.vendors[api.vendor];
+  if (!m || !isMsg(m) || !cat) return;
+  const op = cat.operations.find(o => o.id === opId); if (!op) return;
+  const hasBody = op.request != null;
+  m.method = op.method; m.path = op.example_path || op.path;
+  if (op.example_path && op.example_path !== op.path) m.ep = `${op.method} ${op.path.replace(/\{([^}]+)\}/g, ":$1")}`; else delete m.ep;
+  if (PLACEHOLDER_TITLES.test(m.title || "")) m.title = op.summary || `${op.method} ${op.path}`;
+  m.headers = { ...(cat.headers || {}), ...(op.headers || {}), ...(hasBody ? { ...(cat.post_headers || {}), ...(op.content_type ? { "Content-Type": op.content_type } : {}) } : {}) };
+  if (!hasBody) { m.format = "none"; delete m.body; }
+  else if (Array.isArray(op.request)) { m.format = "form"; m.body = op.request.map(([k, v]) => [String(k), String(v)]); }
+  else { m.format = "json"; m.body = cloneJSON(op.request); }
+  if (!m.note && op.desc) m.note = op.desc;
+  m.api = { vendor: cat.vendor, op: op.id, method: op.method, path: op.path, version: cat.version || undefined };
+  let r = null;
+  if (m.kind === "request") { r = pairOf(m) || responsesOf(m)[0] || autoPair(m); }
+  if (r) {
+    const res = catalogResponse(cat, op);
+    r.status = op.status || "200 OK";
+    r.path = op.returns && op.returns.resource ? op.returns.resource.replace(/_/g, " ") : (res.type && !/json/.test(res.type) ? res.type : "response");
+    r.headers = res.type ? { "Content-Type": res.type } : {};
+    r.format = res.format; if (res.format === "none") delete r.body; else r.body = res.body;
+    if (PLACEHOLDER_TITLES.test(r.title || "")) r.title = op.returns && op.returns.resource ? humanName(op.returns.resource, op.returns.shape) : `${op.summary || "Response"}`.replace(/^(Create|Retrieve|Update|Delete|List|Get) /i, "") + " returned";
+    delete r.ep;
+  }
+  api.query = ""; api.results = [];
+  commit(); render();
+  toast(`Filled from ${cat.name}: ${op.method} ${op.path}${r ? ", with its response" : ""}`);
+}
+function humanName(res, shape) {
+  const n = String(res).replace(/[_.]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  return shape === "list" ? `List of ${n}s` : shape === "search" ? `${n} search results` : n;
 }
 
 function renderSide() {
@@ -2195,6 +2388,7 @@ function setPField(p, f, v) {
     case "name": if (!v.trim()) return false; p.name = v; break;
     case "sub": case "role": case "desc": case "checkTitle": if (v) p[f] = v; else delete p[f]; break;
     case "checklist": p.checklist = v.split("\n").map(s => s.trim()).filter(Boolean); break;
+    case "api": if (v && /^[a-z0-9]+$/.test(v)) p.api = v; else delete p.api; break;
     case "group":
       if (v === "__new") { const g = { id: uniqueId("g"), label: "New group" }; FLOW.groups.push(g); p.group = g.id; }
       else if (v) p.group = v; else delete p.group;
@@ -2229,6 +2423,10 @@ function applyField(el, final) {
 }
 $("side").addEventListener("input", e => applyField(e.target, false));
 $("side").addEventListener("change", e => applyField(e.target, true));
+$("side").addEventListener("input", e => { if (e.target.id === "api-search") onApiInput(e.target.value); });
+$("side").addEventListener("change", e => { if (e.target.id === "api-vendor") onApiVendor(e.target.value); });
+$("side").addEventListener("keydown", e => { if (e.target.id === "api-search") onApiKey(e); });
+$("side").addEventListener("focusin", e => { if (e.target.id === "api-search") loadVendor(api.vendor).then(() => { if (api.query) runApiSearch(); else renderApiResults(); }); });
 
 function flowAction(a, t) {
   if (a === "add-decision") {
@@ -2319,6 +2517,8 @@ function setMode(v) {
 
 function onActivate(e) {
   if (suppressClick && e.target.closest && e.target.closest("#view")) return;
+  const opEl = e.target.closest && e.target.closest("#api-list [data-op]");
+  if (opEl) { applyCatalogOp(opEl.dataset.op); return; }
   let t = e.target.closest && e.target.closest("[data-msg],[data-p],[data-act],[data-edit]");
   if (!t) {
     if (state.mode === "edit" && e.target.closest && e.target.closest("#view") && (state.sel || state.focus)) { state.sel = null; state.focus = null; render(); }

@@ -22,4 +22,9 @@ grep -q '<title>Sequence Demo</title>' "$OUT/index.html" || { echo "build: title
 grep -q 'function renderCanvas()' "$OUT/index.html" || { echo "build: app script missing" >&2; exit 1; }
 SIZE=$(wc -c < "$OUT/index.html")
 [ "$SIZE" -gt 100000 ] || { echo "build: out/index.html is only $SIZE bytes" >&2; exit 1; }
-echo "built $OUT/index.html ($SIZE bytes)"
+# The endpoint catalogs the editor's API picker loads on demand.
+mkdir -p "$OUT/catalog"
+cp catalog/*.json "$OUT/catalog/"
+for f in index stripe; do [ -s "$OUT/catalog/$f.json" ] || { echo "build: catalog/$f.json missing" >&2; exit 1; }; done
+N=$(ls "$OUT/catalog"/*.json | wc -l)
+echo "built $OUT/index.html ($SIZE bytes) and $N catalog file(s)"

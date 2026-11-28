@@ -40,6 +40,30 @@ card payment with 3D Secure, an issuer decision and a refund.
   and the comment buttons hide themselves. Never assume it exists.
 - Nothing loads from a CDN except Google Fonts (Geist), with system fallbacks.
 
+## API catalogs (the endpoint picker)
+
+- In Edit mode a step's sidebar has a typeahead: choose an API, type, and
+  every endpoint whose path or summary contains the words is listed as you
+  type. Picking one fills the method, path, headers, an example body and the
+  paired response. A participant's **API catalog** field makes its steps
+  search that API first; a new arrow to such a participant goes straight to
+  the search.
+- `scripts/build-catalog.mjs` writes `catalog/<vendor>.json` and
+  `catalog/index.json`, which are committed and shipped beside the page.
+  Three readers: Stripe (spec plus Stripe's own example objects), Claude
+  (Anthropic publishes **no downloadable spec**, so it reads the Markdown API
+  reference listed in `platform.claude.com/llms.txt`), and a general
+  OpenAPI 3 / Swagger 2 reader that generates examples from schemas where a
+  spec has none (OpenAI, ElevenLabs, Twilio, Alpaca, CyberSource).
+- `.github/workflows/refresh-catalog.yml` rebuilds them nightly, tests,
+  commits any change and starts a deploy. A vendor that fails keeps its
+  previous file and the run goes red, so check it rather than assuming.
+- Three sources state no licence (ElevenLabs, Alpaca, CyberSource). They are
+  the vendors' own published specs and we ship a derived index, but ask the
+  owner before using them anywhere commercial.
+- Use `--cache DIR` when iterating locally, so the Claude pages are fetched
+  once. Never edit `catalog/*.json` by hand; the next run overwrites it.
+
 ## Data model (the parts that bite)
 
 - `FLOW.messages` is one ordered list of **messages** (`request`, `response`,
@@ -57,7 +81,8 @@ card payment with 3D Secure, an issuer decision and a refund.
 ## Tests
 
 `npm test` runs `tests/editor.test.js`: the real page in jsdom, driven by
-clicks, pointer drags and keys (72 checks). Run it before calling anything
+clicks, pointer drags and keys (93 checks, including the API picker against the
+real catalogs). Run it before calling anything
 done, and against `out/index.html` after a build change
 (`node tests/editor.test.js out/index.html`). Change a check only when the
 example or the behaviour deliberately changed, and say so in the commit.

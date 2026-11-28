@@ -1498,6 +1498,12 @@ function finishGesture(e) {
       if (x.section === oldSec && altKey(x) === oldAlt) { x.section = m.section; if (m.alt) x.alt = { ...m.alt }; else delete x.alt; }
       FLOW.messages.splice(++at, 0, x);
     });
+    if (pairOrderBroken()) {
+      // put everything back as it was before the drag
+      FLOW = JSON.parse(hist[hIdx]); render();
+      toast(m.kind === "response" ? "A response can't go above its request. Drag the request to move the whole call." : "A request has to stay above its response. Drag it without Alt to move them together.");
+      return;
+    }
     state.sel = m.id; commit(); render();
   } else if (gest.kind === "end") {
     const m = byId[gest.id], to = laneAt(d.x), fixed = gest.end === "from" ? m.to : m.from;
@@ -1546,9 +1552,36 @@ function opInsertBelow() {
   const r = autoPair(nm);
   state.sel = nm.id; state.addMenu = false; commit(); render(); startInline("title:" + nm.id, r ? "title:" + r.id : null);
 }
+/* A sync request always sits above its responses. True when some response is above (or at) its request. */
+function pairOrderBroken() {
+  const L = FLOW.messages, at = new Map(L.map((x, i) => [x.id, i]));
+  return L.some((x, i) => x.kind === "response" && x.pair && at.has(x.pair) && byId[x.pair] && byId[x.pair].kind === "request" && at.get(x.pair) > i);
+}
+/* Move a whole call (request through its response) one step, joining a neighbouring section or branch first, as a single step does. */
+function moveBlock(blk, dir) {
+  const first = blk[0], last = blk[blk.length - 1];
+  const nb = VIS[VIS.indexOf(dir < 0 ? first : last) + dir]; if (!nb) return false;
+  if (nb.section !== first.section || altKey(nb) !== altKey(first)) {
+    const oldSec = first.section, oldAlt = altKey(first);
+    blk.forEach(x => { if (x.section === oldSec && altKey(x) === oldAlt) { x.section = nb.section; if (nb.alt) x.alt = { ...nb.alt }; else delete x.alt; } });
+    return true;
+  }
+  const L = FLOW.messages;
+  blk.forEach(x => L.splice(L.indexOf(x), 1));
+  L.splice(L.indexOf(nb) + (dir > 0 ? 1 : 0), 0, ...blk);
+  return true;
+}
 function opMove(dir) {
   const m = byId[state.sel]; if (!m) return;
   const i = VIS.indexOf(m), other = VIS[i + dir]; if (!other) return;
+  // Moving a request down past its own response, or a response up past its own request,
+  // moves the whole call instead: a request never goes below its response.
+  const req = m.kind === "request" && dir > 0 && other.kind === "response" && other.pair === m.id ? m
+    : m.kind === "response" && dir < 0 && other.kind === "request" && m.pair === other.id ? other : null;
+  if (req) {
+    if (moveBlock(blockOf(req), dir)) { commit(); render(); revealSel(); toast(`Moved together with its ${m === req ? "response" : "request"}: a request stays above its response.`); }
+    return;
+  }
   if (other.section !== m.section || altKey(other) !== altKey(m)) {
     // crossing a section or branch boundary: join the neighbour's group first
     m.section = other.section; if (other.alt) m.alt = { ...other.alt }; else delete m.alt;

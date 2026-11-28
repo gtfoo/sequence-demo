@@ -71,6 +71,9 @@ card payment with 3D Secure, an issuer decision and a refund.
   numbers; dividers are skipped when stepping.
 - A response points at its request (`pair`); a request finds its response.
   Changing a request's ends, direction or type keeps its responses mirrored.
+  **A request always sits above its responses**: Move down/up on a call's edge
+  moves the whole call, and a drag that would invert them is refused and
+  restored (`pairOrderBroken()`).
 - A branch is `alt: {d, o}`; a decision may sit inside another decision's
   option (`parent`), so visibility and frames follow `pathOf(alt)`. A
   decision's branches stay contiguous in the list: `insertAt()` steps outside
@@ -81,7 +84,7 @@ card payment with 3D Secure, an issuer decision and a refund.
 ## Tests
 
 `npm test` runs `tests/editor.test.js`: the real page in jsdom, driven by
-clicks, pointer drags and keys (110 checks, including the API picker against the
+clicks, pointer drags and keys (117 checks, including the API picker against the
 real catalogs and the right-click menu). Run it before calling anything
 done, and against `out/index.html` after a build change
 (`node tests/editor.test.js out/index.html`). Change a check only when the

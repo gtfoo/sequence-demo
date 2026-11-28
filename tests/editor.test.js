@@ -90,13 +90,13 @@ setTimeout(() => {
       ptr("pointermove", svg2, x0, y1); ptr("pointerup", svg2, x0, y1);
       const o = L(); ok(o.indexOf("m3") === o.indexOf("m2") + 1 && o.indexOf("m2") > o.indexOf("e2"), "request drags with its response");
       click(d.getElementById("undoBtn")); }
-    // alt-drag moves alone
-    { const [x0, y0] = toClient(18, E("byId.m2._y")), [, y1] = toClient(18, E("byId.e2._y") + 20);
+    // alt-drag moves the request alone (up above step 2; dragging it below its own response is refused, tested later)
+    { const [x0, y0] = toClient(18, E("byId.m2._y")), [, y1] = toClient(18, E("byId.m1._top") - 4);
       const svg2 = d.getElementById("view");
       const e0 = new w.MouseEvent("pointerdown", { bubbles: true, clientX: x0, clientY: y0, button: 0, altKey: true }); Object.defineProperty(e0, "pointerId", { value: 1 });
       d.querySelector('#bodyG .stepc[data-msg="m2"]').dispatchEvent(e0);
       ptr("pointermove", svg2, x0, y0 + 10); ptr("pointermove", svg2, x0, y1); ptr("pointerup", svg2, x0, y1);
-      const o = L(); ok(o.indexOf("m3") < o.indexOf("m2"), "Alt-drag moves the request alone");
+      const o = L(); ok(o.indexOf("m2") < o.indexOf("m1") && o.indexOf("m3") === o.indexOf("m1") + 1, "Alt-drag moves the request alone");
       click(d.getElementById("undoBtn")); }
     // drag a selected step by its arrow row
     click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
@@ -143,11 +143,11 @@ setTimeout(() => {
       ok(L().length === n0 + 1 && /no response/.test(d.getElementById("bodyG").innerHTML), "with setting off only the request is added, flagged unpaired");
       d.getElementById("inline").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       click(d.getElementById("undoBtn")); E("FLOW.settings.autoResponse = true"); }
-    // reorder: drag m1's step circle below m4
+    // reorder: drag step 1 (a UI action, so it moves alone) below step 5
     const m4 = E("byId.m4");
-    const [cx1, cy1] = toClient(18, E("byId.m1._y")), [, cy2] = toClient(18, m4._y + 20);
-    { const e0 = new w.MouseEvent("pointerdown", { bubbles: true, clientX: cx1, clientY: cy1, button: 0, altKey: true }); Object.defineProperty(e0, "pointerId", { value: 1 }); d.querySelector('#bodyG .stepc[data-msg="m1"]').dispatchEvent(e0); } ptr("pointermove", svg, cx1, cy1 + 10); ptr("pointermove", svg, cx1, cy2); ptr("pointerup", svg, cx1, cy2);
-    ok(E("FLOW.messages.findIndex(m=>m.id==='m1')") > E("FLOW.messages.findIndex(m=>m.id==='m4')"), "drag step number reorders");
+    const [cx1, cy1] = toClient(18, E("byId.u1._y")), [, cy2] = toClient(18, m4._y + 20);
+    ptr("pointerdown", d.querySelector('#bodyG .stepc[data-msg="u1"]'), cx1, cy1); ptr("pointermove", svg, cx1, cy1 + 10); ptr("pointermove", svg, cx1, cy2); ptr("pointerup", svg, cx1, cy2);
+    ok(E("FLOW.messages.findIndex(m=>m.id==='u1')") > E("FLOW.messages.findIndex(m=>m.id==='m4')"), "drag step number reorders");
     click(d.getElementById("undoBtn"));
     ok(E("FLOW.messages[2].id") === "m1", "undo reorder");
     // reconnect end of m2 (backend → stripe) to scheme
@@ -319,6 +319,35 @@ async function catalogTests() {
   key(d.getElementById("api-search"), "Enter"); await tick();
   const nid = E("state.sel");
   ok(E(`byId["${nid}"].title`) === "Create a refund" && E(`byId["${nid}"].path`) === "/v1/refunds" && E(`pairOf(byId["${nid}"]).body.object`) === "refund", "a new step takes the endpoint's title, and its auto-created response the example refund");
+  // a sync request always stays above its response
+  E("FLOW = normalizeFlow(buildFullExample()); state.sel = null; state.focus = null; state.choice = {}; commit(); render()");
+  const order = () => E("FLOW.messages.map(m => m.id)"), before = order();
+  click(d.querySelector('#bodyG [data-msg="m2"] .hit'));
+  d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true })); await tick();
+  { const o = order(); ok(o.indexOf("m3") === o.indexOf("m2") + 1 && o.indexOf("m4") === before.indexOf("m2") && o.indexOf("m2") === before.indexOf("m3"), "Move down on a request just above its response moves the whole call down one step"); }
+  ok(/stays above its response/.test(d.getElementById("toastMsg").textContent) && !E("pairOrderBroken()"), "and says why");
+  click(d.getElementById("undoBtn"));
+  click(d.querySelector('#bodyG [data-msg="m3"] .hit'));
+  click(d.querySelector('#etool [data-act="move-up"]')); await tick();
+  { const o = order(); ok(o.indexOf("m2") === o.indexOf("m3") - 1 && o.indexOf("m3") < before.indexOf("m3") && !E("pairOrderBroken()"), "Move up on a response just below its request moves the call up"); }
+  click(d.getElementById("undoBtn"));
+  ok(order().join() === before.join(), "undo restores the order");
+  { // drag the response alone above its request: refused
+    const [x0, y0] = toClient(E("SX"), E("byId.m3._y")), [, y1] = toClient(0, E("byId.m2._top") - 4);
+    ptr("pointerdown", d.querySelector('#bodyG .stepc[data-msg="m3"]'), x0, y0); ptr("pointermove", d.getElementById("view"), x0, y0 - 10); ptr("pointermove", d.getElementById("view"), x0, y1); ptr("pointerup", d.getElementById("view"), x0, y1);
+    ok(order().join() === before.join() && /can't go above its request/.test(d.getElementById("toastMsg").textContent), "dragging a response above its request is refused and snaps back"); }
+  { // Alt-drag the request alone below its response: refused
+    const [x0, y0] = toClient(E("SX"), E("byId.m2._y")), [, y1] = toClient(0, E("byId.m3._top") + E("byId.m3._h") + 4);
+    const ev = new w.MouseEvent("pointerdown", { bubbles: true, clientX: x0, clientY: y0, button: 0, altKey: true }); Object.defineProperty(ev, "pointerId", { value: 1 });
+    d.querySelector('#bodyG .stepc[data-msg="m2"]').dispatchEvent(ev);
+    ptr("pointermove", d.getElementById("view"), x0, y0 + 10); ptr("pointermove", d.getElementById("view"), x0, y1); ptr("pointerup", d.getElementById("view"), x0, y1);
+    ok(order().join() === before.join() && /stay above its response/.test(d.getElementById("toastMsg").textContent), "Alt-dragging a request below its response is refused"); }
+  { // moving a response down, or past other steps, still works normally
+    click(d.querySelector('#bodyG [data-msg="m4"] .hit'));
+    d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true })); await tick();
+    const o = order(); ok(o.indexOf("m4") === before.indexOf("m4") + 1 && !E("pairOrderBroken()"), "ordinary moves are unchanged");
+    click(d.getElementById("undoBtn")); }
+
   // right-click menu
   const ctx = (el, cx, cy) => { const ev = new w.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: 2 }); el.dispatchEvent(ev); return ev.defaultPrevented; };
   const menu = () => d.getElementById("cmenu");

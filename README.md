@@ -30,7 +30,7 @@ It is one HTML file with no build dependencies:
 
 ```bash
 npm run build        # writes out/index.html
-npm test             # 110 end-to-end checks in jsdom
+npm test             # 117 end-to-end checks in jsdom
 ```
 
 Open `out/index.html` in a browser. Edits are saved in that browser only;

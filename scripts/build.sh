@@ -22,6 +22,9 @@ grep -q '<title>Sequence Demo</title>' "$OUT/index.html" || { echo "build: title
 grep -q 'function renderCanvas()' "$OUT/index.html" || { echo "build: app script missing" >&2; exit 1; }
 SIZE=$(wc -c < "$OUT/index.html")
 [ "$SIZE" -gt 100000 ] || { echo "build: out/index.html is only $SIZE bytes" >&2; exit 1; }
+# Passkey support for the sign-in dialog, loaded only when someone uses a passkey.
+mkdir -p "$OUT/vendor"
+cp node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js "$OUT/vendor/simplewebauthn-browser.umd.min.js"
 # The endpoint catalogs the editor's API picker loads on demand.
 mkdir -p "$OUT/catalog"
 cp catalog/*.json "$OUT/catalog/"

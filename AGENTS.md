@@ -30,11 +30,22 @@ card payment with 3D Secure, an issuer decision and a refund.
   can republish the Artifact preview and ship to the box.
 - **Artifact preview:** https://claude.ai/artifact/Ri6Mhismbt4R3puzGrV74m
   (the owner's, private). Republish it from `src/app.html` with that URL.
-- **No server and no database.** Edits save only in the viewer's browser
+- **Signing in is optional.** Signed out, edits save only in the browser
   (`localStorage` key `sequence-demo:flow:v1`; the old `seq-flow-v1` is read as
-  a fallback). Copy JSON / Import JSON move a flow between browsers. Shared
-  editing waits for workspaces (`TASKS.md`); do not add a backend without the
-  owner.
+  a fallback). Signed in, a **demo** opened from My demos (or a `/d/<id>`
+  link) autosaves to the account instead, and the browser's own draft is left
+  alone. The account layer appears only when `/api/me` answers, so the
+  claude.ai preview and a file opened from disk stay local-only.
+- **The API** (`server/`): Express 5 + Auth.js (`@auth/express` 0.12.3, the
+  same `@auth/core` 0.41.3 as fluent and learn-thai) with email magic links
+  through Resend and optional passkeys, SQLite in `DATA_DIR`. Roles are decided
+  only in `roleFor()` (`server/demos.mjs`): owner, editor, viewer. Visibility is
+  private, link (anyone with the URL views) or public (also in `/gallery`).
+  Saves carry the version they started from; an older one gets 409 and the page
+  offers "Save mine as a copy" or "Load their version", never a silent
+  overwrite. Writes must be same-origin JSON.
+- Never put a private demo's title in a link preview: `/d/<id>` adds preview
+  tags only for link and public demos.
 - **Comments exist only inside claude.ai** (the Artifact `comments`
   capability via `window.claude`). On the droplet `window.claude` is absent
   and the comment buttons hide themselves. Never assume it exists.
@@ -83,9 +94,12 @@ card payment with 3D Secure, an issuer decision and a refund.
 
 ## Tests
 
-`npm test` runs `tests/editor.test.js`: the real page in jsdom, driven by
-clicks, pointer drags and keys (117 checks, including the API picker against the
-real catalogs and the right-click menu). Run it before calling anything
+`npm test` builds, then runs three suites: `tests/editor.test.js` (the page in
+jsdom: clicks, drags, keys, the API picker, the right-click menu; 117 checks),
+`tests/api.test.mjs` (a real server on a throwaway database, signed in through
+the real magic link; 37) and `tests/client.test.mjs` (the real page against a
+real server, as several people: sign-in, autosave, conflicts, sharing, gallery;
+40). Run it before calling anything
 done, and against `out/index.html` after a build change
 (`node tests/editor.test.js out/index.html`). Change a check only when the
 example or the behaviour deliberately changed, and say so in the commit.

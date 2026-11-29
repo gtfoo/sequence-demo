@@ -5,20 +5,9 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
 
 ## Open
 
-- [ ] **Accounts and sharing (in progress).** Owner's decisions, 2026-11-28:
-      the shareable unit is a **Demo**; sign-in optional like fluent (magic
-      link + passkeys); v1 sharing = view-only link, public gallery, invite to
-      one demo by email (no team workspaces yet); a small API rather than Next.
-      Done: `server/` (Express + Auth.js + SQLite, ported from fluent) and
-      `tests/api.test.mjs` (37 checks). Measured: ~83 MB idle, ~113 MB peak
-      with a 64 MB heap cap, not the ~50 MB first estimated; any Node server
-      costs about this on the box. Next: owner's call on hosting given that
-      number: the droplet agent said yes (port 3007, MemoryMax=160M). The API
-      ships with every deploy (scripts/deploy-server.sh) and answered health
-      on 3007 on 2026-11-28; Caddy routes requested. Next: the app side, i.e.
-      sign-in (email + passkey), My demos with autosave and 409 handling,
-      the share dialog, the gallery page and /d/ links.
-      from: owner, accounts request, 2026-11-28
+- [ ] **Team workspaces** (shared folders of demos with members), left out of
+      v1 by the owner. Invites to one demo cover sharing until then.
+      from: owner, sharing choices, 2026-11-28
 - [ ] Detect an outdated saved copy and offer the new example (the owner hit
       this on 2026-11-28 and had to reset by hand).
       from: owner, in the build session, 2026-11-28
@@ -44,3 +33,8 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
       deploy (run 46135227789) passed tests, shipped and matched the served
       bytes to the build. 2026-11-28.
       from: droplet agent's allocation reply, 2026-11-28 (`MAIL-ARCHIVE.md`)
+- [x] **Accounts and sharing.** Optional sign-in (email link, passkeys), My
+      demos with autosave and conflict handling, view-only links, a public
+      gallery, invites to one demo, link previews. API on port 3007 since
+      2026-11-28 (measured in place: 76 MB idle). 2026-11-29.
+      from: owner, accounts request, 2026-11-28

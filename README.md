@@ -16,6 +16,10 @@ Interactive sequence diagrams for presales demos.
   the method, path, headers, an example request and the response. The
   catalogs are rebuilt nightly from each vendor's published spec
   (`npm run catalog`).
+- **Accounts and sharing (optional):** sign in with an emailed link or a
+  passkey to save demos to your account. Share a demo by link (view only),
+  publish it to the public gallery, or invite someone by email to view or edit
+  it. Without signing in, everything still works and saves in your browser.
 - **Notation:** UML conventions. Solid line and filled head for a synchronous
   request, dashed line and open head for a response, open head for async,
   activation bars, `alt` frames that can nest, End markers and Go back loops.
@@ -30,7 +34,7 @@ It is one HTML file with no build dependencies:
 
 ```bash
 npm run build        # writes out/index.html
-npm test             # 117 end-to-end checks in jsdom
+npm test             # builds, then 194 end-to-end checks (page, API, page + API)
 ```
 
 Open `out/index.html` in a browser. Edits are saved in that browser only;

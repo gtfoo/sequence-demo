@@ -291,6 +291,59 @@ body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transpa
 .cm-item.danger { color: var(--danger); }
 .cm-k { font: 500 11px var(--mono); color: var(--faint); white-space: nowrap; }
 .cm-sep { height: 1px; background: var(--line); margin: 4px 6px; }
+
+/* Accounts, dialogs, sharing, gallery */
+.acct { display: inline-flex; align-items: center; gap: 6px; }
+.acct-btn { border-radius: 50%; font-weight: 700; background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.vo-chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--sel); color: var(--fg-2); }
+.vis-dot { font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: var(--sel); color: var(--fg-2); }
+.btn.sm { height: 26px; font-size: 12px; padding: 0 8px; }
+.modal { position: fixed; inset: 0; z-index: 30; background: rgb(10 12 16 / .45); display: flex; align-items: flex-start; justify-content: center;
+  padding-block: calc(8vh + env(safe-area-inset-top, 0px)) 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); overflow: auto; }
+.sheet { position: relative; width: 100%; max-width: 440px; background: var(--panel); color: var(--fg); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: 0 20px 60px rgb(0 0 0 / .25);
+  padding: 24px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; }
+.sheet.wide { max-width: 620px; }
+.sheet h2 { margin: 2px 0 0; font-size: 20px; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.sheet h3 { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; display: flex; gap: 8px; }
+.sheet h3 .n { color: var(--faint); letter-spacing: 0; }
+.sheet p { margin: 0; color: var(--fg-2); }
+.sheet section { display: flex; flex-direction: column; gap: 8px; }
+.sheet-x { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border: 0; background: none; border-radius: 8px; cursor: pointer; color: var(--muted); font-size: 14px; }
+.sheet-x:hover { background: var(--sel); color: var(--fg); }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet input[type=email], .sheet input[type=search], .sheet input[type=text], .sheet select { width: 100%; box-sizing: border-box; border: 1px solid var(--line-2); border-radius: 8px; padding: 8px 10px; background: var(--panel); color: var(--fg); font: 400 14px var(--sans); min-width: 0; }
+.sheet input:focus, .sheet select:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.wide-btn { width: 100%; height: 38px; }
+.or { display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: 12px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.dlist { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.drow { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
+.drow + .drow { border-top: 1px solid var(--line); }
+.dopen { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 10px 12px; cursor: pointer; }
+.dopen:hover { background: var(--bg); }
+.dopen b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.dsum { font-size: 12.5px; color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dmeta { font-size: 11.5px; color: var(--muted); }
+.mrow.static { cursor: default; grid-template-columns: 0 1fr auto; }
+.mrow.static:hover { background: none; }
+.mrow.mem { display: flex; align-items: center; gap: 8px; }
+.mrow.mem .mt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mrow.mem select { width: auto; padding: 4px 8px; font-size: 12.5px; }
+.vis-opts { display: flex; flex-direction: column; gap: 6px; }
+.vis-opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.vis-opt.on { border-color: var(--ink); background: var(--sel); }
+.vis-opt span { display: flex; flex-direction: column; gap: 1px; }
+.vis-opt small { color: var(--muted); font-size: 12.5px; }
+.linkrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.linkrow input { font-family: var(--mono) !important; font-size: 12.5px !important; }
+.invite { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto; gap: 6px; }
+.gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.gcard { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: none; cursor: pointer; min-width: 0; }
+.gcard:hover { border-color: var(--fg-2); background: var(--bg); }
+.gcard b { font-size: 14px; overflow-wrap: anywhere; }
+.gcard span { font-size: 12.5px; color: var(--fg-2); }
+.gcard small { font-size: 11.5px; color: var(--muted); }
+@media (max-width: 520px) { .invite { grid-template-columns: 1fr; } }
 /* Sidebar */
 .side { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; min-height: 0; }
 .side-inner {
@@ -483,6 +536,7 @@ pre.code { margin: 0; padding: 12px 14px; background: var(--code-bg); border-rad
       <span class="count" id="count"></span>
       <button class="btn btn-primary" id="nextBtn" type="button" data-act="next">Next &rarr;</button>
     </div>
+    <div class="acct" id="acctSlot"></div>
     <button class="btn icon-btn" id="themeBtn" type="button" data-act="theme" aria-label="Switch theme" title="Switch light / dark"></button>
   </header>
   <div class="main">
@@ -506,6 +560,7 @@ pre.code { margin: 0; padding: 12px 14px; background: var(--code-bg); border-rad
     </div>
     <aside class="side" id="side" aria-live="polite"></aside>
   </div>
+  <div class="modal" id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
   <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastAct" hidden></button></div>
 </div>
 
@@ -1026,6 +1081,7 @@ const reqOf = m => !m ? null : m.kind === "request" ? m : m.kind === "response" 
 
 /* ================= History & saving ================= */
 function save(s) {
+  if (typeof acct !== "undefined" && acct.demo) { queueCloudSave(); return; }
   try { localStorage.setItem(KEY, s); state.saved = "saved"; } catch (_) { state.saved = "blocked"; }
 }
 function commit() {
@@ -2041,7 +2097,9 @@ function convertFormat(m, to) {
   else m.body = pairs;
   m.format = to;
 }
-const SAVED_TEXT = () => state.saved === "saved" ? "Saved in this browser" : state.saved === "blocked" ? "Not saved: this browser blocks storage" : "Example flow · edits save in this browser";
+const SAVED_TEXT = () => typeof acct !== "undefined" && acct.demo
+  ? (acct.conflict ? "Not saved: someone saved a newer version" : acct.saveError ? `Not saved: ${acct.saveError}` : acct.saving || acct.dirty ? "Saving…" : acct.demo.role === "owner" ? "Saved to your demos" : "Saved to the shared demo")
+  : state.saved === "saved" ? "Saved in this browser" : state.saved === "blocked" ? "Not saved: this browser blocks storage" : "Example flow · edits save in this browser";
 
 function branchOpts() {
   return [["", "Not in a branch"], ...FLOW.decisions.flatMap(d => d.options.map(o => [`${d.id}|${o.id}`, branchLabel({ d: d.id, o: o.id })])), ["__new", "+ New decision here…"]];
@@ -2387,6 +2445,7 @@ function renderTop() {
   $("prevBtn").disabled = idx <= 0;
   $("nextBtn").disabled = !list.length || idx >= list.length - 1;
   $("nextBtn").innerHTML = idx < 0 ? "Start &rarr;" : "Next &rarr;";
+  if (typeof renderAccountBar === "function") renderAccountBar();
 }
 
 function render() { rebuild(); computeVisible(); renderCanvas(); renderSide(); renderTop(); renderTool(); }
@@ -2556,6 +2615,7 @@ function setChoice(d, v) {
   render();
 }
 function setMode(v) {
+  if (v === "edit" && typeof acct !== "undefined" && acct.demo && !canEditDemo()) { toast("You can view this demo but not edit it. Copy it to your demos to make changes."); return; }
   if (v !== "view" && v !== "edit") return;
   if (inlineEd) finishInline(true);
   state.mode = v; if (v === "edit") state.focus = state.focus || null;
@@ -2650,6 +2710,7 @@ $("toastAct").addEventListener("click", e => { e.stopPropagation(); const fn = t
 document.addEventListener("click", onActivate);
 document.addEventListener("keydown", e => {
   if (e.target.matches && e.target.matches("input, textarea, select")) return;
+  if (typeof modalOpen === "function" && modalOpen()) return;
   const mod = e.metaKey || e.ctrlKey, k = e.key;
   if (state.mode === "edit") {
     if ((k === "ContextMenu" || (k === "F10" && e.shiftKey)) && (state.sel || state.focus)) { e.preventDefault(); openMenuForSelection(); return; }
@@ -2939,11 +3000,442 @@ function revealAnchor(anchor) {
   } catch (_) { anchorsApi = null; }
 })();
 
+/* ================= Accounts, saved demos and sharing ================= */
+// Everything here lights up only when the API answers (/api/me). In the claude.ai
+// preview, or a copy opened from disk, there is no API and the app stays local-only.
+const acct = { ready: false, api: false, auth: false, passkeys: false, user: null, demo: null, dirty: false, saving: false, saveError: null, conflict: null, saveTimer: 0, debounceMs: 1200, lastList: null };
+let modalOnClose = null;
+const VIS_LABEL = { private: "Only people you invite", link: "Anyone with the link can view", public: "Public: listed in the gallery" };
+const VIS_SHORT = { private: "Private", link: "Link", public: "Public" };
+const canEditDemo = () => !acct.demo || acct.demo.role === "owner" || acct.demo.role === "editor";
+function ago(iso) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (!isFinite(s)) return "";
+  if (s < 60) return "just now"; if (s < 3600) return `${Math.floor(s / 60)} min ago`; if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 86400 * 14) return `${Math.floor(s / 86400)} d ago`;
+  return new Date(iso).toISOString().slice(0, 10);
+}
+
+/* ---------------- talking to the API ---------------- */
+async function apiCall(path, { method = "GET", json } = {}) {
+  const opt = { method, credentials: "same-origin", headers: { Accept: "application/json" } };
+  if (json !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(json); }
+  const r = await fetch(path, opt);
+  let data = null; try { data = await r.json(); } catch (_) { /* empty body */ }
+  return { ok: r.ok, status: r.status, data };
+}
+/* Auth.js form posts; X-Auth-Return-Redirect makes it answer {url} instead of redirecting. */
+async function authPost(path, fields) {
+  const csrf = await apiCall("/api/auth/csrf");
+  const r = await fetch(path, {
+    method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Auth-Return-Redirect": "1" },
+    body: new URLSearchParams({ ...fields, csrfToken: csrf.data && csrf.data.csrfToken || "" }).toString()
+  });
+  let data = null; try { data = await r.json(); } catch (_) { /* not JSON */ }
+  const url = (data && data.url) || "";
+  const error = /[?&]error=([^&]+)/.exec(url);
+  return { ok: r.ok && !error, status: r.status, url, error: error ? decodeURIComponent(error[1]) : null };
+}
+async function refreshMe() {
+  const r = await apiCall("/api/me");
+  if (!r.ok || !r.data || typeof r.data.auth !== "boolean") { acct.api = false; return false; }
+  acct.api = true; acct.auth = r.data.auth; acct.passkeys = r.data.passkeys; acct.user = r.data.user;
+  return true;
+}
+
+/* ---------------- modal sheet ---------------- */
+function openModal(html, { label = "", onClose = null, wide = false } = {}) {
+  const m = $("modal"), s = $("sheet");
+  s.className = "sheet" + (wide ? " wide" : "");
+  s.setAttribute("aria-label", label);
+  s.innerHTML = `<button class="sheet-x" type="button" data-a="close" aria-label="Close">✕</button>${html}`;
+  m.hidden = false; modalOnClose = onClose;
+  const f = s.querySelector("[autofocus], input:not([type=radio]):not([readonly]):not([type=hidden]), .sheet-actions button");
+  if (f) f.focus();
+}
+function closeModal(silent) {
+  const m = $("modal"); if (!m || m.hidden) return;
+  m.hidden = true; $("sheet").innerHTML = "";
+  const cb = modalOnClose; modalOnClose = null;
+  if (!silent && cb) cb();
+}
+const modalOpen = () => { const m = $("modal"); return m && !m.hidden; };
+function backToDemoPath() { history.replaceState({}, "", acct.demo ? `/d/${acct.demo.id}` : "/"); }
+
+/* ---------------- sign in ---------------- */
+const SIGNIN_ERRORS = {
+  Verification: "That link has expired or was already used. Send yourself a new one.",
+  EmailSignin: "We couldn't send the email. Check the address and try again in a minute.",
+  AccessDenied: "That sign-in was refused.",
+  default: "Something went wrong signing in. Try again."
+};
+function showSignin({ view = "email", email = "", reason = "", error = null, returnTo = null } = {}) {
+  const back = returnTo || (acct.demo ? `/d/${acct.demo.id}` : location.pathname.startsWith("/signin") ? "/" : location.pathname);
+  let html;
+  if (view === "check") {
+    html = `<div class="eyebrow">Sign in</div><h2>Check your email</h2>
+      <p>We sent a sign-in link${email ? ` to <b>${esc(email)}</b>` : ""}. It works once, for 15 minutes. You can close this tab; the link opens Sequence Demo signed in.</p>
+      <div class="sheet-actions"><button class="btn" type="button" data-a="signin">Use a different address</button></div>`;
+  } else {
+    html = `<div class="eyebrow">Sequence Demo</div><h2>Sign in</h2>
+      ${error ? `<p class="ferr">${esc(SIGNIN_ERRORS[error] || SIGNIN_ERRORS.default)}</p>` : ""}
+      ${reason ? `<p>${esc(reason)}</p>` : `<p>We'll email you a link: no password. Signing in saves your demos to your account and lets you share them. You can keep using Sequence Demo without it.</p>`}
+      <form class="form" data-form="signin" data-back="${esc(back)}">
+        <label class="field"><span class="fl">Email</span><input type="email" id="signin-email" name="email" required autocomplete="email" value="${esc(email)}" placeholder="you@company.com"></label>
+        <button class="btn btn-primary" type="submit">Email me a link</button>
+        <span class="ferr" id="signin-err" hidden></span>
+      </form>
+      ${acct.passkeys ? `<div class="or"><span>or</span></div><button class="btn wide-btn" type="button" data-a="passkey-signin" data-back="${esc(back)}">Sign in with a passkey</button>
+        <p class="fh">A passkey works on a device where you added one after signing in by email.</p>` : ""}`;
+  }
+  if (!location.pathname.startsWith("/signin") && view === "email" && !reason) history.pushState({}, "", "/signin");
+  openModal(html, { label: "Sign in", onClose: () => { if (location.pathname.startsWith("/signin")) backToDemoPath(); } });
+}
+async function submitSignin(form) {
+  const email = form.querySelector("[name=email]").value.trim(), err = $("signin-err"), btn = form.querySelector("button[type=submit]");
+  if (!email) return;
+  btn.disabled = true; btn.textContent = "Sending…"; err.hidden = true;
+  try {
+    const r = await authPost("/api/auth/signin/resend", { email, callbackUrl: location.origin + (form.dataset.back || "/") });
+    if (!r.ok) throw new Error(SIGNIN_ERRORS[r.error] || SIGNIN_ERRORS.default);
+    history.replaceState({}, "", "/signin/check-email");
+    showSignin({ view: "check", email });
+  } catch (e) {
+    err.textContent = e.message || SIGNIN_ERRORS.default; err.hidden = false;
+    btn.disabled = false; btn.textContent = "Email me a link";
+  }
+}
+function loadWebAuthn() {
+  if (window.SimpleWebAuthnBrowser) return Promise.resolve(window.SimpleWebAuthnBrowser);
+  return new Promise((res, rej) => {
+    const s = document.createElement("script"); s.src = "/vendor/simplewebauthn-browser.umd.min.js";
+    s.onload = () => window.SimpleWebAuthnBrowser ? res(window.SimpleWebAuthnBrowser) : rej(new Error("passkey support didn't load"));
+    s.onerror = () => rej(new Error("passkey support didn't load")); document.head.appendChild(s);
+  });
+}
+async function passkeySignIn(back) {
+  try {
+    const lib = await loadWebAuthn();
+    const o = await apiCall("/api/auth/webauthn-options/passkey?action=authenticate");
+    if (!o.ok || !o.data || !o.data.options) throw new Error("Passkeys aren't available right now.");
+    const resp = await lib.startAuthentication(o.data.options);
+    const r = await authPost("/api/auth/callback/passkey", { action: "authenticate", data: JSON.stringify(resp), callbackUrl: location.origin + (back || "/") });
+    if (!r.ok) throw new Error("That passkey wasn't accepted. Sign in by email instead.");
+    await afterSignIn(back);
+  } catch (e) {
+    if (e && e.name === "NotAllowedError") return; // the person cancelled the browser prompt
+    toast(e.message || "Passkey sign-in failed.");
+  }
+}
+async function addPasskey() {
+  try {
+    const lib = await loadWebAuthn();
+    const o = await apiCall("/api/auth/webauthn-options/passkey?action=register");
+    if (!o.ok || !o.data || !o.data.options) throw new Error("Couldn't start adding a passkey.");
+    const resp = await lib.startRegistration(o.data.options);
+    const r = await authPost("/api/auth/callback/passkey", { action: "register", data: JSON.stringify(resp), callbackUrl: location.origin + "/" });
+    if (!r.ok) throw new Error("The passkey wasn't saved.");
+    toast("Passkey added. Next time, sign in with it on this device.");
+    showAccount();
+  } catch (e) { if (e && e.name !== "NotAllowedError") toast(e.message || "Couldn't add a passkey."); }
+}
+async function afterSignIn(back) {
+  await refreshMe(); closeModal(true);
+  if (back && /^\/d\//.test(back)) { const id = back.slice(3); history.replaceState({}, "", back); await openDemo(id, false); }
+  else backToDemoPath();
+  renderTop(); if (acct.user) toast(`Signed in as ${acct.user.email}`);
+}
+async function signOut(everywhere) {
+  if (everywhere) await apiCall("/api/me/signout-everywhere", { method: "POST", json: {} });
+  await authPost("/api/auth/signout", { callbackUrl: location.origin + "/" });
+  await refreshMe(); closeModal(true);
+  if (acct.demo && acct.demo.visibility === "private") closeDemo(true);
+  else if (acct.demo) { await openDemo(acct.demo.id, false); }
+  renderTop(); toast(everywhere ? "Signed out on every device." : "Signed out.");
+}
+async function showAccount() {
+  const pk = acct.passkeys ? await apiCall("/api/me/passkeys") : null;
+  const list = pk && pk.ok ? pk.data.passkeys : [];
+  openModal(`<div class="eyebrow">Account</div><h2>${esc(acct.user.email)}</h2>
+    ${acct.passkeys ? `<section><h3>Passkeys <span class="n">${list.length}</span></h3>
+      ${list.length ? `<div class="mlist">${list.map(p => `<div class="mrow static"><span></span><span class="mt">${p.synced ? "Synced passkey" : "Device passkey"}</span><button class="xbtn" type="button" data-a="remove-passkey" data-id="${esc(p.id)}" aria-label="Remove passkey">✕</button><span class="mc">added ${esc(p.addedOn)}</span></div>`).join("")}</div>` : `<p class="muted">None yet. A passkey signs you in on this device without an email.</p>`}
+      <div class="sheet-actions"><button class="btn" type="button" data-a="add-passkey">Add a passkey on this device</button></div></section>` : ""}
+    <div class="sheet-actions"><button class="btn" type="button" data-a="my-demos">My demos</button><button class="btn" type="button" data-a="signout">Sign out</button><button class="btn danger" type="button" data-a="signout-all">Sign out everywhere</button></div>`, { label: "Account" });
+}
+
+/* ---------------- demos ---------------- */
+async function openDemo(id, push = true) {
+  await flushSave();
+  const r = await apiCall(`/api/demos/${encodeURIComponent(id)}`);
+  if (r.status === 401) { showSignin({ reason: "Sign in to open this demo. If it was shared with you, use the address it was sent to.", returnTo: `/d/${id}` }); return false; }
+  if (!r.ok) { toast("This demo doesn't exist, or it isn't shared with you."); if (/^\/d\//.test(location.pathname)) history.replaceState({}, "", acct.demo ? `/d/${acct.demo.id}` : "/"); return false; }
+  setDemo(r.data, push);
+  return true;
+}
+function setDemo(d, push) {
+  acct.demo = { id: d.id, version: d.version, role: d.role, visibility: d.visibility, title: d.title, owner: d.owner };
+  acct.dirty = false; acct.saveError = null; acct.conflict = null;
+  try { FLOW = normalizeFlow(d.data); } catch (_) { FLOW = normalizeFlow(buildFullExample()); }
+  hist = [ser()]; hIdx = 0; state.sel = null; state.focus = null; state.choice = {};
+  if (!canEditDemo() && state.mode === "edit") state.mode = "view";
+  if (push) history.pushState({}, "", `/d/${d.id}`);
+  document.title = `${d.title} · Sequence Demo`;
+  render(); fit();
+}
+function closeDemo(push = true) {
+  acct.demo = null; acct.dirty = false; acct.saveError = null; acct.conflict = null;
+  let f = null; try { const s = localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY); if (s) f = normalizeFlow(JSON.parse(s)); } catch (_) { f = null; }
+  FLOW = f || normalizeFlow(buildFullExample());
+  hist = [ser()]; hIdx = 0; state.sel = null; state.focus = null; state.choice = {};
+  if (push) history.pushState({}, "", "/");
+  document.title = "Sequence Demo";
+  render(); fit();
+}
+function queueCloudSave() {
+  acct.dirty = true; acct.saveError = null;
+  clearTimeout(acct.saveTimer); acct.saveTimer = setTimeout(cloudSave, acct.debounceMs);
+  renderTop();
+}
+async function cloudSave() {
+  if (!acct.demo || acct.saving || !acct.dirty || acct.conflict || !canEditDemo()) return;
+  acct.saving = true; acct.dirty = false; renderTop();
+  const id = acct.demo.id;
+  try {
+    const r = await apiCall(`/api/demos/${id}`, { method: "PUT", json: { data: JSON.parse(ser()), title: FLOW.title, version: acct.demo.version } });
+    if (!acct.demo || acct.demo.id !== id) return;
+    if (r.ok) { acct.demo.version = r.data.version; acct.demo.title = r.data.title; document.title = `${r.data.title} · Sequence Demo`; }
+    else if (r.status === 409) { acct.dirty = true; acct.conflict = r.data; showConflict(); }
+    else if (r.status === 401) { acct.dirty = true; acct.saveError = "you're signed out"; showSignin({ reason: "Your session ended. Sign in again and your changes will save.", returnTo: `/d/${id}` }); }
+    else { acct.dirty = true; acct.saveError = (r.data && r.data.error) || `error ${r.status}`; }
+  } catch (_) {
+    acct.dirty = true; acct.saveError = "offline, retrying";
+    setTimeout(() => { if (acct.dirty && acct.saveError) { acct.saveError = null; cloudSave(); } }, 10000);
+  } finally { acct.saving = false; renderTop(); }
+  if (acct.dirty && !acct.saveError && !acct.conflict) queueCloudSave();
+}
+async function flushSave() { clearTimeout(acct.saveTimer); if (acct.dirty && !acct.conflict) await cloudSave(); }
+function showConflict() {
+  openModal(`<div class="eyebrow">Not saved</div><h2>Someone saved a newer version</h2>
+    <p>While you were editing, ${acct.conflict && acct.conflict.updated_at ? `someone else saved this demo (${esc(ago(acct.conflict.updated_at))})` : "someone else saved this demo"}. Your changes are still here, but saving them would overwrite theirs.</p>
+    <div class="sheet-actions"><button class="btn btn-primary" type="button" data-a="conflict-copy">Save mine as a copy</button><button class="btn" type="button" data-a="conflict-reload">Load their version</button></div>
+    <p class="fh">Loading theirs discards your unsaved changes.</p>`, { label: "Save conflict" });
+}
+async function saveAsNew(title, data) {
+  const r = await apiCall("/api/demos", { method: "POST", json: { data, title } });
+  if (!r.ok) { toast((r.data && r.data.error) || "Couldn't save the demo."); return null; }
+  return r.data;
+}
+async function saveLocalAsDemo() {
+  const data = JSON.parse(ser());
+  const d = await saveAsNew(FLOW.title, data);
+  if (!d) return;
+  closeModal(true);
+  setDemo({ ...d, data }, true);
+  toast(`Saved "${d.title}" to your demos. It's private until you share it.`);
+}
+async function newBlankDemo() {
+  const data = { version: 1, title: "Untitled demo", summary: "", groups: [], decisions: [], messages: [],
+    participants: [{ id: "client", name: "Client", color: "blue", sub: "" }, { id: "api", name: "API", color: "violet", sub: "" }], settings: { autoResponse: true } };
+  const d = await saveAsNew(data.title, data);
+  if (!d) return;
+  closeModal(true); setDemo({ ...d, data }, true); setMode("edit");
+}
+async function copyDemo(id) {
+  const r = await apiCall(`/api/demos/${id}/copy`, { method: "POST", json: {} });
+  if (!r.ok) { toast((r.data && r.data.error) || "Couldn't copy the demo."); return; }
+  closeModal(true); await openDemo(r.data.id, true); toast(`Copied to your demos as "${r.data.title}".`);
+}
+async function deleteDemo(id, btn) {
+  if (btn.dataset.armed !== "1") { btn.dataset.armed = "1"; btn.textContent = "Click again to delete"; setTimeout(() => { if (btn.isConnected) { btn.dataset.armed = ""; btn.textContent = "Delete"; } }, 4000); return; }
+  const r = await apiCall(`/api/demos/${id}`, { method: "DELETE" });
+  if (r.status !== 204) { toast((r.data && r.data.error) || "Couldn't delete it."); return; }
+  if (acct.demo && acct.demo.id === id) closeDemo(true);
+  toast("Demo deleted."); showMyDemos();
+}
+async function showMyDemos() {
+  if (!acct.user) { showSignin({ reason: "Sign in to see your demos." }); return; }
+  const r = await apiCall("/api/demos");
+  if (!r.ok) { toast("Couldn't load your demos."); return; }
+  const row = (d, shared) => `<div class="drow">
+      <button class="dopen" type="button" data-a="open" data-id="${esc(d.id)}">
+        <b>${esc(d.title)}</b>${acct.demo && acct.demo.id === d.id ? ` <span class="badge b-request">Open</span>` : ""}
+        <span class="dsum">${esc(d.summary || "")}</span>
+        <span class="dmeta">${shared ? `${esc(d.owner || "")} · can ${d.role === "editor" ? "edit" : "view"}` : esc(VIS_SHORT[d.visibility] || "")} · saved ${esc(ago(d.updated_at))}</span>
+      </button>
+      ${shared ? "" : `<button class="btn danger sm" type="button" data-a="delete-demo" data-id="${esc(d.id)}">Delete</button>`}
+    </div>`;
+  openModal(`<div class="eyebrow">Signed in as ${esc(acct.user.email)}</div><h2>My demos</h2>
+    <div class="sheet-actions">
+      <button class="btn btn-primary" type="button" data-a="new-blank">New demo</button>
+      ${acct.demo ? `<button class="btn" type="button" data-a="go-local">Open this browser's draft</button>` : `<button class="btn" type="button" data-a="save-local">Save this flow as a demo</button>`}
+      <button class="btn" type="button" data-a="gallery">Public gallery</button>
+    </div>
+    <section><h3>Yours <span class="n">${r.data.owned.length}</span></h3>${r.data.owned.length ? `<div class="dlist">${r.data.owned.map(d => row(d, false)).join("")}</div>` : `<p class="muted">Nothing saved yet. "Save this flow as a demo" keeps what you're working on.</p>`}</section>
+    ${r.data.shared.length ? `<section><h3>Shared with you <span class="n">${r.data.shared.length}</span></h3><div class="dlist">${r.data.shared.map(d => row(d, true)).join("")}</div></section>` : ""}`,
+  { label: "My demos", wide: true });
+}
+
+/* ---------------- sharing ---------------- */
+async function showShare() {
+  if (!acct.demo) return;
+  await flushSave();
+  const d = acct.demo, owner = d.role === "owner", url = `${location.origin}/d/${d.id}`;
+  const m = await apiCall(`/api/demos/${d.id}/members`);
+  const members = m.ok ? m.data.members : [];
+  openModal(`<div class="eyebrow">Share</div><h2>${esc(d.title)}</h2>
+    <section><h3>Who can open it</h3>
+      ${owner ? `<div class="vis-opts" role="radiogroup" aria-label="Who can open it">${Object.keys(VIS_LABEL).map(v => `<label class="vis-opt${d.visibility === v ? " on" : ""}"><input type="radio" name="vis" value="${v}" data-vis="1"${d.visibility === v ? " checked" : ""}> <span><b>${esc(VIS_SHORT[v])}</b><small>${esc(VIS_LABEL[v])}</small></span></label>`).join("")}</div>`
+        : `<p>${esc(VIS_LABEL[d.visibility])}. Only the owner can change this.</p>`}
+      <div class="linkrow"><input type="text" id="share-link" readonly value="${esc(url)}" aria-label="Link to this demo"><button class="btn" type="button" data-a="copy-link">Copy link</button></div>
+      <p class="fh">${d.visibility === "private" ? "Only you and the people below can open this link." : d.visibility === "link" ? "Anyone with this link can view the demo without signing in. It isn't listed anywhere." : "Anyone can find and view this demo in the public gallery."}</p>
+    </section>
+    <section><h3>People <span class="n">${members.length}</span></h3>
+      ${owner ? `<form class="invite" data-form="invite"><input type="email" name="email" required placeholder="name@company.com" aria-label="Email to invite"><select name="role" aria-label="Their access"><option value="viewer">Can view</option><option value="editor">Can edit</option></select><button class="btn btn-primary" type="submit">Invite</button></form><span class="ferr" id="invite-err" hidden></span>` : ""}
+      ${members.length ? `<div class="mlist">${members.map(p => `<div class="mrow static mem"><span class="mt">${esc(p.email)}</span>
+          ${owner ? `<select data-role-for="${esc(p.email)}" aria-label="Access for ${esc(p.email)}"><option value="viewer"${p.role === "viewer" ? " selected" : ""}>Can view</option><option value="editor"${p.role === "editor" ? " selected" : ""}>Can edit</option></select><button class="xbtn" type="button" data-a="remove-member" data-email="${esc(p.email)}" aria-label="Remove ${esc(p.email)}">✕</button>` : `<span class="muted">${p.role === "editor" ? "can edit" : "can view"}</span>`}
+        </div>`).join("")}</div>` : `<p class="muted">${owner ? "Invite someone by email. They can open it after signing in with that address." : "Nobody else has been invited."}</p>`}
+    </section>`, { label: "Share", wide: true });
+}
+async function setVisibility(v) {
+  const r = await apiCall(`/api/demos/${acct.demo.id}`, { method: "PATCH", json: { visibility: v } });
+  if (!r.ok) { toast((r.data && r.data.error) || "Couldn't change who can open it."); return; }
+  acct.demo.visibility = r.data.visibility; renderTop(); showShare();
+  toast(v === "public" ? "Public: it's now listed in the gallery." : v === "link" ? "Anyone with the link can view it now." : "Private: only you and invited people.");
+}
+async function invite(form) {
+  const err = $("invite-err"), email = form.querySelector("[name=email]").value.trim(), role = form.querySelector("[name=role]").value;
+  const r = await apiCall(`/api/demos/${acct.demo.id}/members`, { method: "POST", json: { email, role } });
+  if (!r.ok) { err.textContent = (r.data && r.data.error) || "Couldn't invite them."; err.hidden = false; return; }
+  await showShare();
+  toast(r.data.emailed ? `Invited ${r.data.email} and emailed them the link.` : r.data.emailError ? `Added ${r.data.email}, but ${r.data.emailError}.` : `${r.data.email} can now ${r.data.role === "editor" ? "edit" : "view"} it.`);
+}
+
+/* ---------------- the public gallery ---------------- */
+let galleryTimer = 0;
+async function showGallery(push = true) {
+  if (push && location.pathname !== "/gallery") history.pushState({}, "", "/gallery");
+  openModal(`<div class="eyebrow">Sequence Demo</div><h2>Public demos</h2>
+    <p class="muted">Demos their authors chose to publish. Open one to view and present it${acct.user ? ", or copy it to your demos to make it your own" : ""}.</p>
+    <input type="search" id="gallery-q" placeholder="Search demos" aria-label="Search public demos" autocomplete="off">
+    <div class="gal" id="gal"><p class="muted">Loading…</p></div>`, { label: "Public demos", wide: true, onClose: () => { if (location.pathname === "/gallery") backToDemoPath(); } });
+  await loadGallery("");
+}
+async function loadGallery(q) {
+  const r = await apiCall(`/api/gallery${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+  const el = $("gal"); if (!el) return;
+  if (!r.ok) { el.innerHTML = `<p class="ferr">Couldn't load the gallery.</p>`; return; }
+  el.innerHTML = r.data.demos.length ? r.data.demos.map(d => `<button class="gcard" type="button" data-a="open" data-id="${esc(d.id)}"><b>${esc(d.title)}</b><span>${esc(d.summary || "")}</span><small>published ${esc(ago(d.published_at || d.updated_at))}</small></button>`).join("")
+    : `<p class="muted">${q ? `No public demo matches "${esc(q)}".` : "No public demos yet. Publish one from its Share dialog."}</p>`;
+}
+
+/* ---------------- top bar ---------------- */
+const SHARE_ICON = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2.5M5 5l3-3 3 3"/><path d="M3 8.5v4A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5v-4"/></svg>`;
+function renderAccountBar() {
+  const el = $("acctSlot"); if (!el) return;
+  if (!acct.api) { el.innerHTML = ""; return; }
+  let h = "";
+  if (acct.demo) {
+    const r = acct.demo.role;
+    if (r === "owner" || r === "editor") h += `<button class="btn" type="button" data-a="share">${SHARE_ICON} Share${r === "owner" && acct.demo.visibility !== "private" ? ` <span class="vis-dot">${esc(VIS_SHORT[acct.demo.visibility])}</span>` : ""}</button>`;
+    else { h += `<span class="vo-chip" title="You can view this demo but not edit it">View only</span>`; if (acct.user) h += `<button class="btn" type="button" data-a="copy-demo">Copy to my demos</button>`; }
+  }
+  if (acct.user) h += `<button class="btn" type="button" data-a="my-demos">My demos</button><button class="btn icon-btn acct-btn" type="button" data-a="account" title="${esc(acct.user.email)}" aria-label="Account: ${esc(acct.user.email)}">${esc((acct.user.email[0] || "?").toUpperCase())}</button>`;
+  else if (acct.auth) h += `<button class="btn" type="button" data-a="gallery">Gallery</button><button class="btn btn-primary" type="button" data-a="signin">Sign in</button>`;
+  el.innerHTML = h;
+  const ed = $("modeEdit");
+  if (ed) { ed.disabled = !canEditDemo(); ed.title = canEditDemo() ? "" : "View only: copy it to your demos to edit"; }
+}
+
+/* ---------------- events ---------------- */
+document.addEventListener("click", async e => {
+  const b = e.target.closest && e.target.closest("[data-a]");
+  if (!b) { if (e.target.id === "modal") closeModal(); return; }
+  const a = b.dataset.a;
+  switch (a) {
+    case "close": closeModal(); break;
+    case "signin": showSignin({}); break;
+    case "passkey-signin": passkeySignIn(b.dataset.back); break;
+    case "account": showAccount(); break;
+    case "add-passkey": addPasskey(); break;
+    case "remove-passkey": await apiCall(`/api/me/passkeys/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" }); showAccount(); break;
+    case "signout": signOut(false); break;
+    case "signout-all": signOut(true); break;
+    case "my-demos": showMyDemos(); break;
+    case "new-blank": newBlankDemo(); break;
+    case "save-local": saveLocalAsDemo(); break;
+    case "go-local": await flushSave(); closeModal(true); closeDemo(true); break;
+    case "open": closeModal(true); await openDemo(b.dataset.id, true); break;
+    case "delete-demo": deleteDemo(b.dataset.id, b); break;
+    case "gallery": closeModal(true); showGallery(true); break;
+    case "share": showShare(); break;
+    case "copy-demo": copyDemo(acct.demo.id); break;
+    case "copy-link": {
+      const inp = $("share-link");
+      try { await navigator.clipboard.writeText(inp.value); toast("Link copied."); } catch (_) { inp.focus(); inp.select(); toast("Press Ctrl+C to copy the link."); }
+      break;
+    }
+    case "remove-member": await apiCall(`/api/demos/${acct.demo.id}/members/${encodeURIComponent(b.dataset.email)}`, { method: "DELETE" }); showShare(); break;
+    case "conflict-reload": acct.conflict = null; acct.dirty = false; closeModal(true); await openDemo(acct.demo.id, false); toast("Loaded the latest saved version."); break;
+    case "conflict-copy": {
+      const data = JSON.parse(ser()), d = await saveAsNew(`${FLOW.title} (my copy)`, { ...data, title: `${FLOW.title} (my copy)` });
+      if (d) { acct.conflict = null; closeModal(true); setDemo({ ...d, data: { ...data, title: d.title } }, true); toast(`Saved your version as "${d.title}".`); }
+      break;
+    }
+  }
+});
+document.addEventListener("submit", e => {
+  const f = e.target.closest && e.target.closest("[data-form]"); if (!f) return;
+  e.preventDefault();
+  if (f.dataset.form === "signin") submitSignin(f);
+  else if (f.dataset.form === "invite") invite(f);
+});
+document.addEventListener("change", e => {
+  if (e.target.dataset && e.target.dataset.vis && e.target.checked) setVisibility(e.target.value);
+  const who = e.target.dataset && e.target.dataset.roleFor;
+  if (who) apiCall(`/api/demos/${acct.demo.id}/members`, { method: "POST", json: { email: who, role: e.target.value } }).then(r => toast(r.ok ? `${who} can now ${e.target.value === "editor" ? "edit" : "view"} it.` : "Couldn't change their access."));
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "gallery-q") { clearTimeout(galleryTimer); const q = e.target.value.trim(); galleryTimer = setTimeout(() => loadGallery(q), 250); }
+});
+document.addEventListener("keydown", e => { if (modalOpen() && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeModal(); } }, true);
+window.addEventListener("popstate", async () => {
+  closeModal(true);
+  const m = /^\/d\/([A-Za-z0-9]+)\/?$/.exec(location.pathname);
+  if (m) { if (!acct.demo || acct.demo.id !== m[1]) await openDemo(m[1], false); }
+  else if (acct.demo && !location.pathname.startsWith("/signin") && location.pathname !== "/gallery") { await flushSave(); closeDemo(false); }
+  route();
+});
+window.addEventListener("beforeunload", e => {
+  if (acct.demo && (acct.dirty || acct.saving)) {
+    try { fetch(`/api/demos/${acct.demo.id}`, { method: "PUT", keepalive: true, credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: JSON.parse(ser()), title: FLOW.title, version: acct.demo.version }) }); } catch (_) { /* best effort */ }
+    e.preventDefault(); e.returnValue = "";
+  }
+});
+async function route() {
+  const p = location.pathname;
+  const m = /^\/d\/([A-Za-z0-9]+)\/?$/.exec(p);
+  if (m) { if (!acct.demo || acct.demo.id !== m[1]) await openDemo(m[1], false); return; }
+  if (p === "/gallery") return showGallery(false);
+  if (p === "/signin") return showSignin({});
+  if (p === "/signin/check-email") return showSignin({ view: "check" });
+  if (p === "/signin/error") return showSignin({ error: new URLSearchParams(location.search).get("error") || "default" });
+}
+async function initAccount() {
+  try {
+    if (typeof fetch !== "function" || !/^https?:$/.test(location.protocol)) return;
+    try { if (!(await refreshMe())) return; } catch (_) { acct.api = false; return; }
+    renderTop();
+    await route();
+  } finally { acct.ready = true; }
+}
+
 /* ================= Boot ================= */
 rebuild();
 hist = [ser()]; hIdx = 0;
 paintThemeBtn();
 render();
+initAccount();
 let fitted = false, lastW = 0;
 new ResizeObserver(() => {
   const { w } = vpSize(); if (!w || w === lastW) return;

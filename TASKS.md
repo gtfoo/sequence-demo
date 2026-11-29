@@ -5,9 +5,9 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
 
 ## Open
 
-- [ ] **Send, next steps:** CyberSource (HTTP-signature signing), streaming for
-      Claude and OpenAI, and "Run the flow" with values passed between steps
-      (e.g. the PaymentIntent id into confirm). v1 shipped 2026-11-29.
+- [ ] **Send, next steps:** CyberSource (HTTP-signature signing) and streaming
+      for Claude and OpenAI. Send, value passing and Run the flow shipped
+      2026-11-29.
       from: owner, "build something like a Postman", 2026-11-29
 - [ ] **Pin the relay's connection to the address it vetted** (close the
       resolve-then-resolve-again gap): use `https.request` with a `lookup` that

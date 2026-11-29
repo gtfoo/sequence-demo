@@ -372,6 +372,22 @@ async function catalogTests() {
     E("state.mode = 'edit'; commit(); render(); fit()");
   }
 
+  // start a new section at a step
+  E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; commit(); render()");
+  { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y"));
+    const ev = new w.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 });
+    d.querySelector('#bodyG [data-msg="m3"] .hit').dispatchEvent(ev); }
+  { const item = [...d.querySelectorAll("#cmenu .cm-item")].find(b => /Start a new section here/.test(b.textContent));
+    ok(!!item, "the step menu offers Start a new section here");
+    item.dispatchEvent(new w.MouseEvent("click", { bubbles: true })); }
+  ok(E("byId.m3.section") === "New section" && E("byId.m4.section") === "New section" && E("byId.m2.section") === "Checkout" && E("byId.u2.section") === "New section", "it moves this step and the rest of its section into a new one");
+  ok(!d.getElementById("inline").hidden && d.getElementById("inline").value === "New section", "and opens the name for typing");
+  { const inl = d.getElementById("inline"); inl.value = "Server-side setup"; inl.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); }
+  ok(E("byId.m3.section") === "Server-side setup" && E("byId.u2.section") === "Server-side setup" && E("byId.c1.section") === "Confirm and 3D Secure", "typing the name renames the new section only");
+  ok(E("LAYOUT.secs.some(s => s.label === 'Server-side setup' && s.first === 'm3')"), "and the diagram shows the new section header at that step");
+  click(d.getElementById("undoBtn")); click(d.getElementById("undoBtn"));
+  ok(E("byId.m3.section") === "Checkout", "undo puts it back");
+
   // right-click menu
   const ctx = (el, cx, cy) => { const ev = new w.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: 2 }); el.dispatchEvent(ev); return ev.defaultPrevented; };
   const menu = () => d.getElementById("cmenu");

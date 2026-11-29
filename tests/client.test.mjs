@@ -19,11 +19,14 @@ const dir = mkdtempSync(join(tmpdir(), "seqdemo-client-"));
 const PORT = await new Promise((res, rej) => { const srv = net.createServer(); srv.once("error", rej); srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => res(port)); }); });
 const B = `http://127.0.0.1:${PORT}`;
 // a fake vendor for Send, so no test ever calls a real API
-let lastUp = null;
+let lastUp = null; const upLog = [];
 const AUDIO = Buffer.from([0x49, 0x44, 0x33, 0x04, 0x00, 0xff, 0xfb, 0x90]);
 const upstream = http.createServer((req, res) => { let body = ""; req.on("data", c => body += c); req.on("end", () => {
-  lastUp = { method: req.method, url: req.url, headers: req.headers, body };
+  lastUp = { method: req.method, url: req.url, headers: req.headers, body }; upLog.push(lastUp);
   if (req.url.startsWith("/audio")) { res.writeHead(200, { "content-type": "audio/mpeg" }); res.end(AUDIO); return; }
+  if (req.url === "/v1/things" && req.method === "POST") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ id: "thing_live_1", secret: "thing_live_1_secret_x", status: "new" })); return; }
+  if (/^\/v1\/things\/[^/]+(\/confirm)?$/.test(req.url)) { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ id: req.url.split("/")[3], status: req.url.endsWith("/confirm") ? "confirmed" : "new" })); return; }
+  if (req.url === "/v1/fail") { res.writeHead(402, { "content-type": "application/json" }); res.end(JSON.stringify({ error: { code: "card_declined" } })); return; }
   res.writeHead(201, { "content-type": "application/json", "request-id": "req_live_1" }); res.end(JSON.stringify({ id: "ch_live_123", object: "charge", received: body }));
 }); });
 const UP = await new Promise((res, rej) => { const srv = net.createServer(); srv.once("error", rej); srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => res(port)); }); });
@@ -180,7 +183,48 @@ try {
     ok(btn(p, /^Click again: LIVE key$/) && !p.E("runLive.has('m2')"), "and the first click only arms it");
     delete keys.stripe; p.w.localStorage.setItem("sequence-demo:keys:v1", JSON.stringify(keys));
   }
-  p.E("state.sel = null; state.mode = 'edit'; FLOW.messages = FLOW.messages.filter(m => !/^tv/.test(m.id)); FLOW.participants = FLOW.participants.filter(x => x.id !== 'tv'); commit(); render()");
+  // what was sent, with the key masked
+  click(p, p.d.querySelector('#bodyG [data-msg="tvq"] .hit'));
+  { const sent = p.d.querySelector("#side details.sent"); const t = sent ? sent.textContent.replace(/\s+/g, " ") : "";
+    ok(sent && /Bearer ••••T_42/.test(t) && !t.includes("k_SECRET_42") && t.includes(lastUp ? "" : "") && /amount=2000/.test(t) && /Idempotency-Key\s?[0-9a-f-]{36}/.test(t), "Request sent shows the real headers and body, with the key masked"); }
+
+  // values passed between steps, and running the flow
+  p.E(`(() => {
+    FLOW.messages.push({ id: "dvt", kind: "divider", title: "Test flow" },
+      { id: "tvc", section: "Chain", kind: "request", from: "backend", to: "tv", title: "Create thing", method: "POST", path: "/v1/things", format: "form", body: [["name", "x"]] },
+      { id: "tvcr", section: "Chain", kind: "response", from: "tv", to: "backend", title: "Thing", status: "200 OK", pair: "tvc", format: "json", body: { id: "thing_ex_9", secret: "thing_ex_9_secret_y" } },
+      { id: "tvx", section: "Chain", kind: "request", from: "frontend", to: "backend", title: "Internal call", method: "POST", path: "/api/x", format: "json", body: {} },
+      { id: "tvd", section: "Chain", kind: "request", from: "backend", to: "tv", title: "Confirm thing", method: "POST", path: "/v1/things/thing_ex_9/confirm", format: "form", body: [["secret", "thing_ex_9_secret_y"]] },
+      { id: "tve", section: "Chain", kind: "request", from: "backend", to: "tv", title: "Get thing", method: "GET", path: "/v1/things/{{tvc.id}}", format: "none" },
+      { id: "tvf", section: "Chain", kind: "request", from: "backend", to: "tv", title: "Fails", method: "POST", path: "/v1/fail", format: "json", body: {} },
+      { id: "tvg", section: "Chain", kind: "request", from: "backend", to: "tv", title: "After the failure", method: "GET", path: "/v1/things/later", format: "none" });
+    commit(); state.sel = "tve"; render(); })()`);
+  click(p, btn(p, /^Send to Test API$/));
+  ok(/\{\{tvc\.id\}\} has no value yet: send that step first/.test(p.d.getElementById("toastMsg").textContent) && !p.E("runLive.has('tve')"), "a {{reference}} to a step not yet sent says so and isn't sent");
+  ok(!p.E("runnable(byId.tvx)") && p.E("runnable(byId.tvc)"), "a step between your own systems can't be sent; one to the API can");
+  // Stop
+  p.E("flowRun.pause = 400; state.sel = 'tvc'; render()");
+  click(p, btn(p, /^Run the flow live$/));
+  ok(await until(() => p.E("flowRun.on") && !p.d.getElementById("runbar").hidden && /Running live/.test(p.d.getElementById("runbar").textContent)), "Run the flow live shows a Running live bar");
+  await until(() => p.E("flowRun.done") >= 1);
+  click(p, p.d.querySelector("#runbar [data-a=flow-stop]"));
+  ok(await until(() => !p.E("flowRun.on")) && /Stopped after 1 of 5 steps/.test(p.d.getElementById("toastMsg").textContent) && p.d.getElementById("runbar").hidden, "Stop ends the run after the current step");
+  // the full run
+  const startLog = upLog.length;
+  p.E("flowRun.pause = 0; state.sel = 'tvc'; render()");
+  click(p, btn(p, /^Run the flow live$/));
+  ok(await until(() => !p.E("flowRun.on") && /Stopped at step/.test(p.d.getElementById("toastMsg").textContent), 8000), "the run goes to the end or the first error");
+  const urls = upLog.slice(startLog).map(r => `${r.method} ${r.url}`);
+  ok(urls.join(" | ") === "POST /v1/things | POST /v1/things/thing_live_1/confirm | GET /v1/things/thing_live_1 | POST /v1/fail", `steps run in order, skipping the internal call (${urls.join(" | ")})`);
+  const confirmReq = upLog.slice(startLog).find(r => r.url.endsWith("/confirm"));
+  ok(confirmReq && confirmReq.body === "secret=thing_live_1_secret_x", "the example id and secret in later steps are replaced with the live ones automatically");
+  ok(/Stopped at step \d+: 402/.test(p.d.getElementById("toastMsg").textContent) && !p.E("runLive.has('tvg')"), "it stops at the failing step and doesn't run the rest");
+  ok(p.E("state.sel") === "tvf" && /402/.test(p.d.getElementById("side").textContent), "the failing step is selected with its error response shown");
+  click(p, p.d.querySelector('#bodyG [data-msg="tvd"] .hit'));
+  ok(/Filled in from earlier live responses: (id|secret) from step \d+/.test(p.d.getElementById("side").textContent.replace(/\s+/g, " ")), "a filled-in step says where its values came from");
+  click(p, p.d.querySelector('#bodyG [data-msg="tvc"] .hit'));
+  ok(/\{\{tvc\.id\}\}/.test(p.d.getElementById("side").textContent) && /thing_live_1/.test(p.d.getElementById("side").textContent), "a live response lists its values as {{references}} for later steps");
+  p.E("state.sel = null; state.mode = 'edit'; FLOW.messages = FLOW.messages.filter(m => !/^tv|^dvt$/.test(m.id)); FLOW.participants = FLOW.participants.filter(x => x.id !== 'tv'); commit(); render()");
   await until(() => !p.E("acct.dirty") && !p.E("acct.saving"));
 
   // share: link, invite

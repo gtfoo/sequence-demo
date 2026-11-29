@@ -21,6 +21,8 @@ Interactive sequence diagrams for presales demos.
 - **Send for real:** signed in, press Send on a step from Stripe, Claude, OpenAI,
   ElevenLabs, Twilio or Alpaca to call the real API with your own test key and
   see the live response (JSON, or an audio player). Keys stay in your browser.
+  **Run the flow live** sends every such step in order, passing real ids from
+  each response into the next (or use `{{step.field}}` references).
 - **Accounts and sharing (optional):** sign in with an emailed link or a
   passkey to save demos to your account. Share a demo by link (view only),
   publish it to the public gallery, or invite someone by email to view or edit
@@ -39,7 +41,7 @@ It is one HTML file with no build dependencies:
 
 ```bash
 npm run build        # writes out/index.html
-npm test             # builds, then 254 end-to-end checks (page, API, page + API)
+npm test             # builds, then 272 end-to-end checks (page, API, page + API)
 ```
 
 Open `out/index.html` in a browser. Edits are saved in that browser only;

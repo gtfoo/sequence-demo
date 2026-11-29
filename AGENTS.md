@@ -60,6 +60,13 @@ card payment with 3D Secure, an issuer decision and a refund.
   redirects unfollowed, caps responses at 5 MB and 60 s, and limits each user to
   30 a minute, 500 a day, 2 at once. Adding a vendor means a `VENDOR_HOSTS`
   entry on the server and a `RUN_VENDORS` entry (base URL, auth) in the page.
+  **Values pass between steps** two ways (`fillMap`, `fillText`): an id or
+  secret from an earlier step's *example* response that appears in a later step
+  is swapped for the same field of that step's *live* response, and
+  `{{<step id>.<field.path>}}` places one explicitly. **Run the flow** sends the
+  runnable steps of the current flow (dividers split flows) in order, skips
+  the rest, and stops at the first error. The live panel's "Request sent" shows
+  what went, with keys masked (`maskHeaders`).
   `RUN_TEST_HOST` lets tests reach one local fake vendor; never set it on the box.
   **The private-address check is a soft second line** (droplet agent,
   2026-11-29): `checkTarget` resolves the name, then `fetch` resolves it again,
@@ -118,12 +125,12 @@ card payment with 3D Secure, an issuer decision and a refund.
 ## Tests
 
 `npm test` builds, then runs four suites: `tests/editor.test.js` (the page in
-jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits; 122 checks),
+jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections; 128 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
 the real magic link; 39), `tests/run.test.mjs` (the relay against a local fake
 vendor; 23) and `tests/client.test.mjs` (the real page against a
 real server, as several people: sign-in, home, autosave, conflicts, sharing,
-gallery, Send; 70). The server suites take an OS-assigned free port each run. Run it before calling anything
+gallery, Send, Run the flow; 82). The server suites take an OS-assigned free port each run. Run it before calling anything
 done, and against `out/index.html` after a build change
 (`node tests/editor.test.js out/index.html`). Change a check only when the
 example or the behaviour deliberately changed, and say so in the commit.

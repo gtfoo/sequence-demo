@@ -415,6 +415,14 @@ body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transpa
 .keyset { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
 .keyset.focus { border-color: var(--ink); }
 .keyset .field input { width: 100%; box-sizing: border-box; border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 10px; background: var(--panel); color: var(--fg); font: 400 13px var(--mono); }
+
+.runbar { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: 12.5px; box-shadow: 0 6px 20px rgb(0 0 0 / .2); }
+.runbar .btn { background: transparent; color: var(--on-ink); border-color: color-mix(in srgb, var(--on-ink) 40%, transparent); }
+.runbar-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-red); animation: runpulse 1.2s ease-in-out infinite; }
+@keyframes runpulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .runbar-dot { animation: none; } }
+.live details.sent .kv { margin-top: 6px; margin-bottom: 6px; }
+.live code { font-family: var(--mono); font-size: 11px; }
 /* Sidebar */
 .side { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; min-height: 0; }
 .side-inner {
@@ -743,13 +751,13 @@ elements.create("payment").mount("#payment-element");`,
     title: "Confirm payment", method: "POST", path: "/v1/payment_intents/" + PI + "/confirm", ep: "POST /v1/payment_intents/:id/confirm", pair: "c4",
     headers: { "Authorization": "Bearer pk_test_51NxR2…", "Content-Type": "application/x-www-form-urlencoded", "Origin": "https://js.stripe.com" },
     format: "form",
-    body: [["client_secret", SECRET], ["payment_method_data[type]", "card"], ["payment_method_data[card]", "‹tokenized inside the Stripe iframe›"], ["payment_method_options[card][request_three_d_secure]", "automatic"], ["return_url", "https://shop.example/checkout/complete"]],
+    body: [["payment_method", "pm_card_authenticationRequired"], ["payment_method_options[card][request_three_d_secure]", "automatic"], ["return_url", "https://shop.example/checkout/complete"]],
     code: `const { error } = await stripe.confirmPayment({
   elements,
   confirmParams: { return_url: "https://shop.example/checkout/complete" },
 });
 if (error) showError(error.message);`,
-    note: "Client side to Stripe, with the publishable key. The arrow skips the merchant backend completely: card data travels from the iframe straight to Stripe." },
+    note: "Client side to Stripe, with the publishable key. The arrow skips the merchant backend completely: card data travels from the iframe straight to Stripe. For Send, the body uses Stripe's test card pm_card_authenticationRequired, which asks for 3D Secure just as this flow does." },
   { id: "c2", section: "Confirm and 3D Secure", kind: "request", from: "stripe", to: "scheme",
     title: "3DS authentication request", method: "EMV 3DS", path: "AReq · directory server → issuer ACS", ep: "EMV 3DS · AReq", pair: "c3",
     format: "fields", illustrative: true,
@@ -804,7 +812,7 @@ if (error) showError(error.message);`,
     body: [["MTI", "0110 (authorization response)"], ["DE4 Amount", "000000004999"], ["DE38 Auth code", "8KX42P"], ["DE39 Response code", "00 (approved)"], ["CVC result", "M (match)"]],
     note: "The issuer approves and places a hold on the cardholder's funds. A decline here would come back with a code such as 51 (insufficient funds)." },
   { id: "s6", branch: "authenticated", section: "Completion", kind: "request", from: "frontend", to: "stripe",
-    title: "Fetch final status", method: "GET", path: "/v1/payment_intents/" + PI + "?client_secret=…", ep: "GET /v1/payment_intents/:id", pair: "s7",
+    title: "Fetch final status", method: "GET", path: "/v1/payment_intents/" + PI, ep: "GET /v1/payment_intents/:id", pair: "s7",
     headers: { "Authorization": "Bearer pk_test_51NxR2…" }, format: "none",
     note: "Still inside confirmPayment(): Stripe.js fetches the PaymentIntent to learn the outcome." },
   { id: "s7", branch: "authenticated", section: "Completion", kind: "response", from: "stripe", to: "frontend",
@@ -877,7 +885,7 @@ if (error) showError(error.message);`,
     body: [["messageType", "CRes"], ["transStatus", "N (not authenticated)"], ["challengeCompletionInd", "Y"]],
     note: "The challenge modal closes. No authorization will be sent to the issuer." },
   { id: "f4", branch: "failed", section: "Completion", kind: "request", from: "frontend", to: "stripe",
-    title: "Fetch final status", method: "GET", path: "/v1/payment_intents/" + PI + "?client_secret=…", ep: "GET /v1/payment_intents/:id", pair: "f5",
+    title: "Fetch final status", method: "GET", path: "/v1/payment_intents/" + PI, ep: "GET /v1/payment_intents/:id", pair: "f5",
     headers: { "Authorization": "Bearer pk_test_51NxR2…" }, format: "none",
     note: "Still inside confirmPayment(): Stripe.js fetches the PaymentIntent to learn the outcome." },
   { id: "f5", branch: "failed", section: "Completion", kind: "response", from: "stripe", to: "frontend",
@@ -956,7 +964,7 @@ function buildFullExample() {
   const APPROVED = { d: "auth", o: "approved" }, SOFT = { d: "auth", o: "soft" }, HARD = { d: "auth", o: "hard" };
   ["s5", "s6", "s7", "s8", "s9", "u4", "s10", "s11", "s12", "s13", "s14", "s15"].forEach(id => { L[idx(id)].alt = { ...APPROVED }; });
   const pk = { "Authorization": "Bearer pk_test_51NxR2…" };
-  const fetchStatus = (id, alt, pair) => ({ id, alt, section: "Completion", kind: "request", from: "frontend", to: "stripe", title: "Fetch final status", method: "GET", path: "/v1/payment_intents/" + PI + "?client_secret=…", ep: "GET /v1/payment_intents/:id", headers: pk, format: "none", note: "Still inside confirmPayment(): Stripe.js fetches the PaymentIntent to learn the outcome." });
+  const fetchStatus = (id, alt, pair) => ({ id, alt, section: "Completion", kind: "request", from: "frontend", to: "stripe", title: "Fetch final status", method: "GET", path: "/v1/payment_intents/" + PI, ep: "GET /v1/payment_intents/:id", headers: pk, format: "none", note: "Still inside confirmPayment(): Stripe.js fetches the PaymentIntent to learn the outcome." });
   const failedHook = (id, alt, code, decline) => ({ id, alt, section: "Webhook", kind: "request", webhook: true, from: "stripe", to: "backend", title: "payment_intent.payment_failed", method: "POST", path: "https://shop.example/webhooks/stripe", ep: "POST /webhooks/stripe",
     headers: WH_HEADERS(1764340240), code: WH_CODE,
     body: { id: "evt_3QhXk2LkdIwHu7ix" + id, object: "event", type: "payment_intent.payment_failed", livemode: false, data: { object: { id: PI, object: "payment_intent", status: "requires_payment_method", last_payment_error: { type: "card_error", code, decline_code: decline }, metadata: { order_id: "ord_8812" } } } } });
@@ -2018,6 +2026,7 @@ function sideOverview() {
     <div><div class="eyebrow">Flow overview</div><h2>${esc(FLOW.title)}</h2></div>
     ${FLOW.summary ? `<p>${esc(FLOW.summary)}</p>` : ""}
     ${decs.length ? `<p class="muted">Switch outcomes on the <b>alt</b> frames in the diagram.</p>` : ""}
+    ${typeof flowButtonHTML === "function" && acct.api ? (() => { const bt = flowButtonHTML(); return bt ? `<section class="runbox"><h3>Run it live</h3><p class="fh">Send every step of the flow that goes to an API, in order, with your own test keys. Ids from each response flow into the next steps.</p><div class="run-row">${bt}<button class="btn" type="button" data-a="keys">API keys</button></div></section>` : ""; })() : ""}
     <div class="stats">
       <div><b>${VIS.length}</b><span>messages</span></div>
       <div><b>${FLOW.participants.length}</b><span>participants</span></div>
@@ -2269,6 +2278,7 @@ function sideEditOverview() {
         <li>Double-click any text to rename it, including sections and branch labels</li>
         <li>The toolbar above a selected step changes its type, direction and response. Its + button adds a step, an End, a Go back loop or a new flow below</li>
         <li>Right-click anything for its actions, or blank canvas to add a step, End, Go back or new flow right there. The menu key or Shift+F10 opens it on the selection</li>
+        <li>To split a section, right-click its first new step and choose Start a new section here; double-click a section's name to rename it</li>
         <li>To branch a step, pick a Branch in its settings. "+ New decision here…" nests a decision inside the current branch</li>
       </ul>
       <kbd>Enter</kbd> rename · <kbd>Del</kbd> delete · <kbd>Alt</kbd>+<kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicate · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo
@@ -2868,6 +2878,17 @@ function addBelowItems(m) {
     { label: "Add new flow below", run: () => { state.sel = m.id; opAddAfter("divider"); } }
   ];
 }
+/* A new section from this step down to the end of its current section (same branch), then name it. */
+function startSectionAt(m) {
+  const L = FLOW.messages, old = m.section, key = altKey(m);
+  let i = L.indexOf(m), n = 0, name = "New section", k = 2;
+  const names = new Set(L.map(x => x.section));
+  while (names.has(name)) name = `New section ${k++}`;
+  while (i < L.length && L[i].kind !== "divider" && L[i].section === old) { if (altKey(L[i]) === key) { L[i].section = name; n++; } i++; }
+  state.sel = m.id; commit(); render();
+  startInline("section:" + m.id);
+  toast(`Started "${name}" at this step (${n} step${n === 1 ? "" : "s"}). Type its name.`);
+}
 function newDecisionAround(m) {
   const nd = { id: uniqueId("d"), question: "Decision?", options: [
     { id: uniqueId("o"), label: "Yes", guard: "yes", tone: "ok", desc: "" }, { id: uniqueId("o") + "b", label: "No", guard: "no", tone: "bad", desc: "" }] };
@@ -2891,6 +2912,7 @@ function menuForItem(m) {
     { label: "Move up", kbd: "Alt+↑", disabled: VIS.indexOf(m) <= 0, run: () => { state.sel = m.id; opMove(-1); } },
     { label: "Move down", kbd: "Alt+↓", disabled: VIS.indexOf(m) >= VIS.length - 1, run: () => { state.sel = m.id; opMove(1); } },
     m.kind !== "divider" ? { label: "Duplicate", kbd: "Ctrl+D", run: () => { state.sel = m.id; opDuplicate(); } } : null,
+    m.kind !== "divider" ? { label: "Start a new section here", run: () => startSectionAt(m) } : null,
     m.kind !== "divider" ? { label: m.alt ? "Branch again inside this branch" : "Put in a new decision", run: () => newDecisionAround(m) } : null,
     anchorsApi ? { label: "Comment", kbd: "C", run: () => { state.sel = m.id; render(); commentOn("step:" + m.id, document.querySelector("[data-act='comment']")); } } : null,
     { sep: true },
@@ -3440,6 +3462,8 @@ document.addEventListener("click", async e => {
   switch (a) {
     case "close": closeModal(); break;
     case "send": sendStep(b.dataset.id); break;
+    case "flow-run": runFlow(); break;
+    case "flow-stop": flowRun.stop = true; renderRunBar(); break;
     case "keys": showKeys(b.dataset.vendor); break;
     case "keys-clear": saveKeys({}); showKeys(); toast("Removed every key from this browser."); break;
     case "signin": showSignin({}); break;
@@ -3688,25 +3712,34 @@ document.addEventListener("keydown", e => { if (home.on && home.menuFor && e.key
 // Keys live only in this browser (localStorage). Pressing Send posts the request
 // to /api/run, which forwards it to the vendor and returns the response; the
 // server never stores or logs the key. Signed-in only.
+//
+// Values flow between steps two ways:
+//  - automatically: when a step contains an id or secret that appears in an
+//    earlier step's EXAMPLE response, the same field from that step's LIVE
+//    response replaces it (the example PaymentIntent id in Confirm's URL becomes
+//    the one Create just returned);
+//  - explicitly: {{<step id>.<field.path>}} anywhere in the path, body or headers.
 const KEYS_STORE = "sequence-demo:keys:v1";
-const runLive = new Map();  // request step id -> { res | error, at, req }
+const runLive = new Map();  // request step id -> { res | error, at, req, filled }
 let runBusy = null, liveArmed = null;
+const flowRun = { on: false, stop: false, done: 0, total: 0, armed: false };
 const b64 = s => { try { return btoa(unescape(encodeURIComponent(s))); } catch (_) { return btoa(s); } };
 const RUN_VENDORS = {
-  stripe: { name: "Stripe", fields: [["key", "Secret key", "sk_test_…", true]], hint: "Use a test-mode key (sk_test_…), from the Stripe Dashboard under Developers → API keys.",
+  stripe: { name: "Stripe", hosts: ["api.stripe.com"], fields: [["key", "Secret key", "sk_test_…", true]], hint: "Use a test-mode key (sk_test_…), from the Stripe Dashboard under Developers → API keys.",
     base: () => "https://api.stripe.com", auth: e => ({ Authorization: `Bearer ${e.key}` }), idem: true,
     live: e => /^(sk|rk)_live_/.test(e.key || "") },
-  anthropic: { name: "Claude", fields: [["key", "API key", "sk-ant-api03-…", true]], hint: "An API key from the Claude Console. Each request uses your credits.",
+  anthropic: { name: "Claude", hosts: ["api.anthropic.com"], fields: [["key", "API key", "sk-ant-api03-…", true]], hint: "An API key from the Claude Console. Each request uses your credits.",
     base: () => "https://api.anthropic.com", auth: e => ({ "x-api-key": e.key }) },
-  openai: { name: "OpenAI", fields: [["key", "API key", "sk-…", true]], hint: "An API key from the OpenAI platform. Each request uses your credits.",
+  openai: { name: "OpenAI", hosts: ["api.openai.com"], fields: [["key", "API key", "sk-…", true]], hint: "An API key from the OpenAI platform. Each request uses your credits.",
     base: path => /^\/v1\//.test(path) ? "https://api.openai.com" : "https://api.openai.com/v1", auth: e => ({ Authorization: `Bearer ${e.key}` }) },
-  elevenlabs: { name: "ElevenLabs", fields: [["key", "API key", "sk_…", true]], hint: "An API key from ElevenLabs. Speech uses your character credits.",
+  elevenlabs: { name: "ElevenLabs", hosts: ["api.elevenlabs.io"], fields: [["key", "API key", "sk_…", true]], hint: "An API key from ElevenLabs. Speech uses your character credits.",
     base: () => "https://api.elevenlabs.io", auth: e => ({ "xi-api-key": e.key }) },
-  twilio: { name: "Twilio", fields: [["sid", "Account SID", "AC…", false], ["token", "Auth token", "", true]], hint: "Test credentials (Console → Account → API keys & tokens) send nothing and cost nothing.",
+  twilio: { name: "Twilio", hosts: ["api.twilio.com", "verify.twilio.com"], fields: [["sid", "Account SID", "AC…", false], ["token", "Auth token", "", true]], hint: "Test credentials (Console → Account → API keys & tokens) send nothing and cost nothing.",
     base: path => /^\/v2\//.test(path) ? "https://verify.twilio.com" : "https://api.twilio.com",
     auth: e => ({ Authorization: `Basic ${b64(`${e.sid}:${e.token}`)}` }),
     fixPath: (p, e) => e.sid ? p.replace(/\/Accounts\/(AC[0-9a-fA-Fx]{32}|\{AccountSid\})/, `/Accounts/${e.sid}`) : p },
-  alpaca: { name: "Alpaca", fields: [["keyId", "API key ID", "PK…", false], ["secret", "Secret key", "", true], ["base", "Trading URL", "https://paper-api.alpaca.markets", false, true]],
+  alpaca: { name: "Alpaca", hosts: ["paper-api.alpaca.markets", "api.alpaca.markets", "data.alpaca.markets", "broker-api.sandbox.alpaca.markets"],
+    fields: [["keyId", "API key ID", "PK…", false], ["secret", "Secret key", "", true], ["base", "Trading URL", "https://paper-api.alpaca.markets", false, true]],
     hint: "Paper-trading keys and the paper URL place no real orders.",
     base: (path, op, e) => /^MarketData:/.test(op) ? "https://data.alpaca.markets" : /^Broker:/.test(op) ? "https://broker-api.sandbox.alpaca.markets" : (e.base || "https://paper-api.alpaca.markets"),
     auth: (e, op) => /^Broker:/.test(op) ? { Authorization: `Basic ${b64(`${e.keyId}:${e.secret}`)}` } : { "APCA-API-KEY-ID": e.keyId, "APCA-API-SECRET-KEY": e.secret },
@@ -3715,23 +3748,79 @@ const RUN_VENDORS = {
 function loadKeys() { try { return JSON.parse(localStorage.getItem(KEYS_STORE) || "{}") || {}; } catch (_) { return {}; } }
 function saveKeys(k) { try { localStorage.setItem(KEYS_STORE, JSON.stringify(k)); return true; } catch (_) { return false; } }
 function runVendorOf(m) { const v = (m.api && m.api.vendor) || (pById[m.to] && pById[m.to].api); return v && RUN_VENDORS[v] ? v : null; }
-const runnable = m => isMsg(m) && m.kind === "request" && !m.webhook && !!runVendorOf(m) && /^(GET|POST|PUT|PATCH|DELETE)$/i.test(m.method || "");
+/* A step can be sent when it's a request to a catalog vendor, and an absolute URL in it is on that vendor's own hosts. */
+function runnable(m) {
+  if (!isMsg(m) || m.kind !== "request" || m.webhook || !/^(GET|POST|PUT|PATCH|DELETE)$/i.test(m.method || "")) return false;
+  const v = runVendorOf(m); if (!v) return false;
+  const p = String(m.path || "");
+  if (/^https?:\/\//i.test(p)) { try { const h = new URL(p.replace(/\{\{[^}]*\}\}/g, "x")).hostname; if (!(RUN_VENDORS[v].hosts || []).includes(h)) return false; } catch (_) { return false; } }
+  return true;
+}
 const keyMask = s => s ? `••••${String(s).slice(-4)}` : "";
 const vendorKeysReady = (v, env) => RUN_VENDORS[v].fields.every(([k, , , , optional]) => optional || String(env[k] || "").trim());
+
+/* ---------------- passing values between steps ---------------- */
+function getPath(obj, path) {
+  let cur = obj;
+  for (const part of String(path).replace(/\[(\d+)\]/g, ".$1").split(".").filter(Boolean)) { if (cur == null) return undefined; cur = cur[part]; }
+  return cur;
+}
+function liveJSON(id) { const out = runLive.get(id); if (!out || !out.res || out.res.bodyType !== "text") return undefined; try { return JSON.parse(out.res.body); } catch (_) { return undefined; } }
+function exampleOf(q) { const r = FLOW.messages.find(x => x.kind === "response" && x.pair === q.id && fmtOf(x) === "json"); return r ? r.body : undefined; }
+/* Example value → live value, from every earlier request that has a live JSON response. Longest first, so
+   "pi_123_secret_abc" is swapped before "pi_123" inside it. */
+function fillMap(m) {
+  const order = FLOW.messages, before = order.indexOf(m), pairs = new Map();
+  for (const q of order.slice(0, before)) {
+    if (q.kind !== "request") continue;
+    const liveBody = liveJSON(q.id), ex = exampleOf(q);
+    if (liveBody === undefined || ex === undefined) continue;
+    (function walk(e, path) {
+      if (typeof e === "string") {
+        const l = getPath(liveBody, path);
+        if (e.length >= 6 && typeof l === "string" && l !== e && /[0-9_]/.test(e)) pairs.set(e, { to: l, from: q, field: path });
+      } else if (Array.isArray(e)) e.slice(0, 5).forEach((x, i) => walk(x, `${path}${path ? "." : ""}${i}`));
+      else if (e && typeof e === "object") for (const [k, v] of Object.entries(e)) walk(v, path ? `${path}.${k}` : k);
+    })(ex, "");
+  }
+  return [...pairs.entries()].sort((a, b) => b[0].length - a[0].length);
+}
+function fillText(text, map, used) {
+  let s = String(text);
+  s = s.replace(/\{\{\s*([A-Za-z0-9]+)\.([\w.\-\[\]]+)\s*\}\}/g, (all, sid, field) => {
+    const st = byId[sid], q = st && st.kind === "response" ? byId[st.pair] : st, body = q ? liveJSON(q.id) : undefined;
+    const v = body === undefined ? undefined : getPath(body, field);
+    if (v === undefined || v === null || typeof v === "object") { used.missing.push(all); return all; }
+    used.refs.push({ ref: all, value: String(v) }); return String(v);
+  });
+  for (const [from, { to, from: q, field }] of map) {
+    if (s.includes(from)) { s = s.split(from).join(to); used.auto.push({ from, to, step: q._n, field }); }
+  }
+  return s;
+}
+function fillDeep(v, map, used) {
+  if (typeof v === "string") return fillText(v, map, used);
+  if (Array.isArray(v)) return v.map(x => fillDeep(x, map, used));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillDeep(x, map, used)]));
+  return v;
+}
 
 function buildRun(m) {
   const vendor = runVendorOf(m), V = RUN_VENDORS[vendor], env = loadKeys()[vendor] || {};
   if (!vendorKeysReady(vendor, env)) return { vendor, needKeys: true, error: `Add your ${V.name} ${V.fields.filter(([k, , , , o]) => !o && !String(env[k] || "").trim()).map(f => f[1].toLowerCase()).join(" and ")} first.` };
-  let path = String(m.path || "").trim();
+  const map = fillMap(m), used = { auto: [], refs: [], missing: [] };
+  let path = fillText(String(m.path || "").trim(), map, used);
   if (V.fixPath) path = V.fixPath(path, env);
+  if (used.missing.length) return { vendor, error: `${used.missing[0]} has no value yet: send that step first.` };
   const hole = /\{[^}]+\}/.exec(path);
   if (hole) return { vendor, error: `Fill in ${hole[0]} in the path first (Edit mode, this step's settings).` };
+  if (/…/.test(path)) return { vendor, error: "The path still has a placeholder (…). Fill it in first (Edit mode, this step's settings)." };
   const op = (m.api && m.api.op) || "";
   const url = /^https?:\/\//i.test(path) ? path : V.base(path, op, env).replace(/\/$/, "") + (path.startsWith("/") ? path : "/" + path);
   const method = String(m.method).toUpperCase(), headers = {};
   for (const [k, v] of Object.entries(m.headers || {})) {
     if (/…/.test(String(v)) || /^(authorization|x-api-key|xi-api-key|apca-api-key-id|apca-api-secret-key|idempotency-key|content-length|host|cookie)$/i.test(k)) continue;
-    headers[k] = String(v);
+    headers[k] = fillText(String(v), map, used);
   }
   const setType = t => { for (const k of Object.keys(headers)) if (/^content-type$/i.test(k)) delete headers[k]; headers["Content-Type"] = t; };
   let body = null;
@@ -3739,33 +3828,102 @@ function buildRun(m) {
     const ct = Object.entries(headers).find(([k]) => /^content-type$/i.test(k));
     if (ct && /multipart/i.test(ct[1])) return { vendor, error: "This endpoint uploads files (multipart). Send can't do uploads yet." };
     const f = fmtOf(m);
-    if (f === "json") { body = JSON.stringify(m.body === undefined ? {} : m.body); setType("application/json"); }
-    else if (f === "form") { body = new URLSearchParams(pairsOf(m).map(([k, v]) => [String(k), String(v)])).toString(); setType("application/x-www-form-urlencoded"); }
+    if (f === "json") { body = JSON.stringify(fillDeep(m.body === undefined ? {} : m.body, map, used)); setType("application/json"); }
+    else if (f === "form") { body = new URLSearchParams(pairsOf(m).map(([k, v]) => [String(k), fillText(String(v), map, used)])).toString(); setType("application/x-www-form-urlencoded"); }
     else if (f === "fields") return { vendor, error: "This step's body is an illustrative field list. Set its body format to JSON or form fields to send it." };
   }
+  if (used.missing.length) return { vendor, error: `${used.missing[0]} has no value yet: send that step first.` };
   Object.assign(headers, V.auth(env, op));
   if (V.idem && method === "POST") headers["Idempotency-Key"] = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)); // a re-run never double-charges
-  return { vendor, live: V.live ? V.live(env) : false, req: { vendor, method, url, headers, body } };
+  return { vendor, live: V.live ? V.live(env) : false, used, req: { vendor, method, url, headers, body } };
 }
-async function sendStep(id) {
-  const m = byId[id]; if (!m || !runnable(m) || runBusy) return;
+/* What was sent, safe to show on a shared screen: credentials masked, everything else as sent. */
+function maskHeaders(h) {
+  const out = {};
+  for (const [k, v] of Object.entries(h)) {
+    if (/^(authorization|proxy-authorization)$/i.test(k)) { const [scheme, ...rest] = String(v).split(" "); const secret = rest.join(" "); out[k] = rest.length ? `${scheme} ${/^basic$/i.test(scheme) ? "••••" : keyMask(secret)}` : keyMask(v); }
+    else if (/^(x-api-key|xi-api-key|apca-api-secret-key|apca-api-key-id)$/i.test(k)) out[k] = keyMask(v);
+    else out[k] = v;
+  }
+  return out;
+}
+async function sendStep(id, opts = {}) {
+  const m = byId[id]; if (!m || !runnable(m) || runBusy) return null;
   const b = buildRun(m);
-  if (b.error) { toast(b.error); if (b.needKeys) showKeys(b.vendor); return; }
-  if (b.live && liveArmed !== id) { liveArmed = id; renderSide(); setTimeout(() => { if (liveArmed === id) { liveArmed = null; renderSide(); } }, 5000); return; }
+  if (b.error) { if (!opts.quiet) { toast(b.error); if (b.needKeys) showKeys(b.vendor); } return { error: b.error }; }
+  if (b.live && !opts.liveOk && liveArmed !== id) { liveArmed = id; renderSide(); setTimeout(() => { if (liveArmed === id) { liveArmed = null; renderSide(); } }, 5000); return null; }
   liveArmed = null; runBusy = id; renderSide();
   let out;
   try {
     const r = await apiCall("/api/run", { method: "POST", json: b.req });
     out = r.ok ? { res: r.data } : { error: (r.data && r.data.error) || `error ${r.status}`, status: r.status };
   } catch (_) { out = { error: "couldn't reach Sequence Demo's server" }; }
-  out.at = Date.now(); out.req = { method: b.req.method, url: b.req.url };
+  out.at = Date.now();
+  out.req = { method: b.req.method, url: b.req.url, headers: maskHeaders(b.req.headers), body: b.req.body };
+  out.filled = b.used;
   runLive.set(id, out); runBusy = null;
   if (out.status === 401) showSignin({ reason: "Your session ended. Sign in again to send requests." });
   render();
+  return out;
 }
+
+/* ---------------- run the flow ---------------- */
+/* The visible steps of the flow the selection is in (flows are split by dividers), or the first flow. */
+function currentFlowSteps() {
+  const groups = [[]];
+  for (const m of VIS) { if (m.kind === "divider") groups.push([]); else groups[groups.length - 1].push(m); }
+  const live = groups.filter(g => g.some(isMsg));
+  const sel = state.sel && byId[state.sel];
+  return (sel && live.find(g => g.includes(sel))) || live[0] || [];
+}
+async function runFlow() {
+  if (flowRun.on) return;
+  if (!acct.user) { showSignin({ reason: "Sign in to run the flow against the real APIs." }); return; }
+  const steps = currentFlowSteps().filter(runnable);
+  if (!steps.length) { toast("Nothing in this flow can be sent for real: no step goes to an API with a catalog."); return; }
+  const keys = loadKeys(), vendors = [...new Set(steps.map(runVendorOf))];
+  const missing = vendors.filter(v => !vendorKeysReady(v, keys[v] || {}));
+  if (missing.length) { toast(`Add your ${missing.map(v => RUN_VENDORS[v].name).join(" and ")} key to run this flow.`); showKeys(missing[0]); return; }
+  const anyLive = vendors.some(v => RUN_VENDORS[v].live && RUN_VENDORS[v].live(keys[v] || {}));
+  if (anyLive && !flowRun.armed) { flowRun.armed = true; renderSide(); renderRunBar(); toast("A live key is set: click Run the flow again to send real requests."); setTimeout(() => { flowRun.armed = false; renderSide(); renderRunBar(); }, 5000); return; }
+  flowRun.armed = false;
+  if (state.mode === "edit") setMode("view");
+  Object.assign(flowRun, { on: true, stop: false, done: 0, total: steps.length, failedAt: null });
+  for (const m of steps) runLive.delete(m.id); // a fresh run: old live values must not leak into it
+  renderRunBar();
+  for (const m of steps) {
+    if (flowRun.stop) break;
+    state.sel = m.id; render(); revealSel(); renderRunBar();
+    const out = await sendStep(m.id, { quiet: true, liveOk: true });
+    flowRun.done++;
+    if (!out || out.error || out.res.status >= 400) { flowRun.failedAt = { step: m._n, why: out ? (out.error || `${out.res.status} ${out.res.statusText || ""}`.trim()) : "not sent" }; break; }
+    renderRunBar();
+    await new Promise(r => setTimeout(r, flowRun.pause));
+  }
+  const f = flowRun.failedAt, stopped = flowRun.stop;
+  flowRun.on = false; renderRunBar(); render();
+  toast(f ? `Stopped at step ${f.step}: ${f.why}` : stopped ? `Stopped after ${flowRun.done} of ${flowRun.total} steps.` : `Ran ${flowRun.total} step${flowRun.total === 1 ? "" : "s"} live. Every response is real.`);
+}
+flowRun.pause = 600;
+function renderRunBar() {
+  let el = $("runbar");
+  if (!el) { el = document.createElement("div"); el.id = "runbar"; el.className = "runbar"; el.setAttribute("role", "status"); $("canvas").appendChild(el); }
+  if (!flowRun.on) { el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false;
+  el.innerHTML = `<span class="runbar-dot" aria-hidden="true"></span><b>Running live</b><span>${flowRun.done} of ${flowRun.total} sent</span><button class="btn sm" type="button" data-a="flow-stop">Stop</button>`;
+}
+
+/* ---------------- what the sidebar shows ---------------- */
 function statusClass(s) { return s >= 500 ? "s5" : s >= 400 ? "s4" : s >= 300 ? "s3" : "s2"; }
 const fmtBytes = n => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`;
-function liveHTML(out) {
+function reuseHTML(id) {
+  const body = liveJSON(id); if (!body || typeof body !== "object" || Array.isArray(body)) return "";
+  const rows = Object.entries(body).filter(([, v]) => typeof v === "string" && v.length >= 3 && v.length <= 120).slice(0, 8);
+  if (!rows.length) return "";
+  return `<details><summary>Use a value in a later step (${rows.length})</summary><p class="fh">Later steps pick up ids from this response automatically. To place one yourself, put its reference in a path, body or header.</p>
+    <div class="kv">${rows.map(([k, v]) => `<div class="k"><code>{{${esc(id)}.${esc(k)}}}</code></div><div class="v">${esc(v.length > 60 ? v.slice(0, 57) + "…" : v)}</div>`).join("")}</div></details>`;
+}
+function liveHTML(out, id) {
   if (!out) return "";
   if (out.error) return `<div class="live err"><div class="live-head"><span class="schip s5">Not sent</span></div><p>${esc(out.error)}</p></div>`;
   const r = out.res, type = r.contentType || "";
@@ -3778,19 +3936,32 @@ function liveHTML(out) {
     let parsed; try { parsed = JSON.parse(r.body); } catch (_) { parsed = undefined; }
     body = parsed !== undefined ? `<pre class="code">${hlJSON(parsed)}</pre>` : r.body ? `<pre class="code">${esc(r.body.length > 20000 ? r.body.slice(0, 20000) + "\n…" : r.body)}</pre>` : `<p class="muted">Empty body.</p>`;
   }
-  const hdrs = Object.entries(r.headers || {});
+  const hdrs = Object.entries(r.headers || {}), q = out.req || {}, f = out.filled || { auto: [], refs: [] };
+  const filledNote = f.auto.length || f.refs.length ? `<p class="fh">Filled in from earlier live responses: ${[...f.auto.map(a => `${esc(a.field)} from step ${a.step}`), ...f.refs.map(x => `<code>${esc(x.ref)}</code>`)].filter((v, i, arr) => arr.indexOf(v) === i).join(", ")}.</p>` : "";
+  let sentBody = "";
+  if (q.body) { let pj; try { pj = JSON.parse(q.body); } catch (_) { pj = undefined; } sentBody = pj !== undefined ? `<pre class="code">${hlJSON(pj)}</pre>` : `<pre class="code">${esc(q.body.split("&").map(decodeURIComponent).join("\n&"))}</pre>`; }
   return `<div class="live">
     <div class="live-head"><span class="schip ${statusClass(r.status)}">${r.status} ${esc(r.statusText || "")}</span><span class="muted">${r.ms} ms · ${fmtBytes(r.bytes || 0)} · ${esc(ago(new Date(out.at).toISOString()))}</span></div>
-    <div class="live-url"><b>${esc(out.req.method)}</b> ${esc(out.req.url)}</div>
+    <div class="live-url"><b>${esc(q.method || "")}</b> ${esc(q.url || "")}</div>
+    ${filledNote}
     ${body}
+    ${id ? reuseHTML(id) : ""}
+    <details class="sent"><summary>Request sent</summary>
+      <div class="kv">${Object.entries(q.headers || {}).map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("")}</div>
+      ${sentBody || `<p class="muted">No body.</p>`}
+    </details>
     ${hdrs.length ? `<details><summary>Response headers (${hdrs.length})</summary><div class="kv">${hdrs.map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("")}</div></details>` : ""}
   </div>`;
+}
+function flowButtonHTML() {
+  if (!acct.user || !currentFlowSteps().some(runnable)) return "";
+  return `<button class="btn" type="button" data-a="flow-run"${flowRun.on ? " disabled" : ""}>${flowRun.on ? "Running…" : flowRun.armed ? "Click again: LIVE keys" : "Run the flow live"}</button>`;
 }
 function runPanel(m) {
   if (!acct.api || !isMsg(m)) return "";
   if (m.kind === "response") {
     const q = pairOf(m), out = q && runLive.get(q.id);
-    return out && out.res ? `<section class="runbox"><h3>Live response <span class="badge b-live">LIVE</span></h3><p class="fh">From sending step ${q._n}. The example below is unchanged.</p>${liveHTML(out)}</section>` : "";
+    return out && out.res ? `<section class="runbox"><h3>Live response <span class="badge b-live">LIVE</span></h3><p class="fh">From sending step ${q._n}. The example below is unchanged.</p>${liveHTML(out, q.id)}</section>` : "";
   }
   if (!runnable(m)) return "";
   const vendor = runVendorOf(m), V = RUN_VENDORS[vendor];
@@ -3801,18 +3972,19 @@ function runPanel(m) {
   return `<section class="runbox">
     <h3>Send for real</h3>
     <div class="run-row">
-      <button class="btn btn-primary${live ? " danger-fill" : ""}" type="button" data-a="send" data-id="${esc(m.id)}"${busy ? " disabled" : ""}>${busy ? "Sending…" : armed ? "Click again: LIVE key" : out ? "Send again" : `Send to ${esc(V.name)}`}</button>
+      <button class="btn btn-primary${live ? " danger-fill" : ""}" type="button" data-a="send" data-id="${esc(m.id)}"${busy || flowRun.on ? " disabled" : ""}>${busy ? "Sending…" : armed ? "Click again: LIVE key" : out ? "Send again" : `Send to ${esc(V.name)}`}</button>
+      ${flowButtonHTML()}
       <button class="btn" type="button" data-a="keys" data-vendor="${esc(vendor)}">${ready ? "API keys" : `Add ${esc(V.name)} key`}</button>
     </div>
     <p class="fh">${ready ? `Using your ${esc(V.name)} ${esc(keyField[1].toLowerCase())} ${esc(keyMask(env[keyField[0]]))}, kept in this browser only.` : `Add your ${esc(V.name)} key to send this. It stays in this browser.`}${live ? ` <b class="warn">This is a live key: the request is real.</b>` : ""}</p>
-    ${liveHTML(out)}
+    ${liveHTML(out, m.id)}
   </section>`;
 }
 function showKeys(focus) {
   const keys = loadKeys();
   openModal(`<div class="eyebrow">Send</div><h2>API keys</h2>
     <p>Keys stay in this browser. When you press Send, the key goes with that one request through Sequence Demo's server to the vendor, and is never stored or logged there. Use test or sandbox keys.</p>
-    ${Object.entries(RUN_VENDORS).map(([v, V]) => { const e = keys[v] || {}, live = V.live && V.live(e); return `<section class="keyset${focus === v ? " focus" : ""}" id="keys-${v}">
+    ${Object.entries(RUN_VENDORS).filter(([v]) => v !== "testvendor" || focus === v).map(([v, V]) => { const e = keys[v] || {}, live = V.live && V.live(e); return `<section class="keyset${focus === v ? " focus" : ""}" id="keys-${v}">
       <h3>${esc(V.name)}${vendorKeysReady(v, e) ? ` <span class="badge b-request">Set</span>` : ""}</h3>
       ${V.fields.map(([k, label, ph, secret]) => `<label class="field"><span class="fl">${esc(label)}</span><input type="${secret ? "password" : "text"}" id="key-${v}-${k}" data-env="${v}" data-k="${k}" value="${esc(e[k] || "")}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false"></label>`).join("")}
       <p class="fh">${esc(V.hint)}</p>${live ? `<p class="ferr">This looks like a live key. Requests with it are real.</p>` : ""}

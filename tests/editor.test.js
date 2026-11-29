@@ -420,6 +420,15 @@ async function catalogTests() {
     ok(E(`pairOf(byId["${nid}"])`) && E(`byId["${nid}"].section`) === "Checkout", "it joins that spot's section and gets its auto-created response");
     ESC(); click(d.getElementById("undoBtn"));
     ok(E("FLOW.messages.map(m => m.id).join()") === before, "undo removes it"); }
+  { // blank space just above step 4 (m3): start a new section there
+    const [x, y] = toClient(E('cxOf("stripe")'), E("byId.m3._top") + 1);
+    ctx(d.getElementById("view"), x, y);
+    const it = menuItem(/^Start a new section at step 4$/);
+    ok(!!it, "right-click blank space offers Start a new section at the step below");
+    click(it); await tick();
+    ok(E("byId.m3.section") === "New section" && E("byId.m2.section") === "Checkout" && !d.getElementById("inline").hidden, "it starts the section at that step and opens its name");
+    ESC(); click(d.getElementById("undoBtn"));
+    ok(E("byId.m3.section") === "Checkout", "undo puts it back"); }
   { const [x, y] = toClient(E('cxOf("stripe")'), E("byId.m3._top") + 1);
     ctx(d.getElementById("view"), x, y);
     click(menuItem(/^End on Stripe/)); await tick();

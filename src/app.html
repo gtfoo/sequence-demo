@@ -2956,12 +2956,14 @@ function addHere(kind, d) {
 function menuForBlank(d) {
   const lanes = nearestLanes(d.x), n = FLOW.participants.length;
   const route = lanes.length === 2 ? `${pById[lanes[0]].name} → ${pById[lanes[1]].name}` : "";
+  const below = slotAt(d.y).below;
   return [
     { head: "Add here" },
     n >= 2 ? { label: `Step: ${route}`, run: () => addHere("request", d) } : { label: "Add two participants first", disabled: true },
     n >= 1 ? { label: `End on ${pById[lanes[0]].name}`, run: () => addHere("end", d) } : null,
     n >= 1 && VIS.some(isMsg) ? { label: `Go back from ${pById[lanes[0]].name}`, run: () => addHere("goto", d) } : null,
     n >= 1 ? { label: "New flow divider", run: () => addHere("divider", d) } : null,
+    below && below.kind !== "divider" ? { label: `Start a new section at step ${below._n || ""}`.replace(/ $/, ""), run: () => startSectionAt(below) } : null,
     { sep: true },
     { label: "Add participant", run: () => opAddParticipant() },
     { label: "Fit to screen", kbd: "0", run: () => fit() }
@@ -2984,7 +2986,7 @@ function openMenuAt(target, clientX, clientY) {
   let items;
   if (msgEl && byId[msgEl.dataset.msg]) { const m = byId[msgEl.dataset.msg]; if (state.sel !== m.id) { state.sel = m.id; state.focus = null; render(); } items = menuForItem(m); }
   else if (pEl && pById[pEl.dataset.p]) { const p = pById[pEl.dataset.p]; if (state.focus !== p.id || state.sel) { state.focus = p.id; state.sel = null; render(); } items = menuForParticipant(p); }
-  else if (secEl) { const key = secEl.dataset.edit; items = [{ head: "Section" }, { label: "Rename section", run: () => startInline(key) }, { sep: true }, ...menuForBlank(toDiag({ clientX, clientY })).slice(1)]; }
+  else if (secEl) { const key = secEl.dataset.edit; items = [{ head: "Section" }, { label: "Rename section", run: () => startInline(key) }, { sep: true }, ...menuForBlank(toDiag({ clientX, clientY })).slice(1).filter(it => !(it && /^Start a new section/.test(it.label || "")))]; }
   else if (grpEl) { const key = grpEl.dataset.edit; items = [{ head: "Group" }, { label: "Rename group", run: () => startInline(key) }]; }
   else if (inHeader) items = menuForHeader((clientX - r.left - view.x) / s);
   else items = menuForBlank(toDiag({ clientX, clientY }));

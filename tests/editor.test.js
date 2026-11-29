@@ -458,6 +458,16 @@ async function catalogTests() {
   ok(E("state.folded.size") === 0 && E("VIS.filter(isMsg).length") > 20, "Expand everything brings them all back");
   E("state.mode = 'edit'; render()");
 
+  // Reset goes back to the demo's own template
+  E("FLOW = normalizeFlow({ ...claudeTemplate(), template: 'claude' }); FLOW.title = 'My Claude demo'; FLOW.messages = FLOW.messages.slice(0, 3); state.sel = null; state.focus = null; state.mode = 'edit'; commit(); render()");
+  ok(E("FLOW.template") === "claude" && /Reset to template/.test(d.getElementById("side").textContent), "a demo remembers its template, and the button says it resets to it");
+  click(d.querySelector('#side [data-act="reset"]')); click(d.querySelector('#side [data-act="reset"]'));
+  ok(E("FLOW.title") === "Support assistant with Claude" && E("FLOW.messages.length") === E("claudeTemplate().messages.length") && E("FLOW.template") === "claude", "Reset brings back the Claude template, not the Stripe example");
+  E("FLOW = normalizeFlow(alpacaTemplate()); delete FLOW.template; commit(); render()");
+  ok(E("resetTemplate().id") === "alpaca", "a demo made before templates were remembered is matched by its title");
+  E("FLOW = normalizeFlow({ version: 1, title: 'Something else', participants: [], messages: [] }); commit(); render()");
+  ok(E("resetTemplate().id") === "stripe" && /Reset to example/.test(d.getElementById("side").textContent), "anything else still resets to the Stripe example");
+
   // start a new section at a step
   E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; commit(); render()");
   { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y"));

@@ -91,7 +91,10 @@ card payment with 3D Secure, an issuer decision and a refund.
   `tool_choice`, which that model rejects), Twilio SMS (test credentials) and
   Verify, Alpaca paper trading, and CyberSource Unified Checkout (illustrative: no
   `RUN_VENDORS` entry until signing exists). Their decisions carry live
-  rules, so a live run follows what really happened.
+  rules, so a live run follows what really happened. A demo made from one keeps
+  `template: "<id>"` (kept by `normalizeFlow`), and Reset goes back to that
+  template (`resetTemplate()`; older demos are matched by title, anything
+  else resets to the Stripe example).
   **Decision options can follow live results** (`option.live`,
   `field=value|other; …`, checked by `followLive` against every live JSON
   response, only for decisions in that step's own flow). Run the flow re-reads
@@ -171,7 +174,7 @@ card payment with 3D Secure, an issuer decision and a refund.
 ## Tests
 
 `npm test` builds, then runs four suites: `tests/editor.test.js` (the page in
-jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates for every API, empty branches, folding; 177 checks),
+jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates for every API, empty branches, folding, reset to template; 181 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
 the real magic link; 39), `tests/run.test.mjs` (the relay against a local fake
 vendor; 23) and `tests/client.test.mjs` (the real page against a

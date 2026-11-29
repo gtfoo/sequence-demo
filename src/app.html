@@ -1080,7 +1080,8 @@ function normalizeFlow(f) {
     title: String(f.title || "Untitled flow"),
     summary: String(f.summary || ""),
     groups: [], decisions: [], participants: [], messages: [],
-    settings: { autoResponse: !(f.settings && f.settings.autoResponse === false) }
+    settings: { autoResponse: !(f.settings && f.settings.autoResponse === false) },
+    ...(typeof f.template === "string" && /^[a-z0-9]{1,32}$/.test(f.template) ? { template: f.template } : {})
   };
   const pMap = {}, seen = new Set();
   const uniq = (raw, pre) => { let id = safeId(raw); if (!id || seen.has(id)) { do { id = newId(pre); } while (seen.has(id)); } seen.add(id); return id; };
@@ -2449,7 +2450,7 @@ function sideEditOverview() {
       <div class="rowbtns" style="margin-top:8px">
         <button class="btn" type="button" data-act="copy-json">Copy JSON</button>
         <button class="btn" type="button" data-act="import-toggle">${state.importOpen ? "Close import" : "Import JSON"}</button>
-        <button class="btn danger" type="button" data-act="reset">${Date.now() - resetArmed < 4000 ? "Click again to reset" : "Reset to example"}</button>
+        <button class="btn danger" type="button" data-act="reset">${Date.now() - resetArmed < 4000 ? "Click again to reset" : FLOW.template && FLOW.template !== "stripe" ? "Reset to template" : "Reset to example"}</button>
       </div>
       <div ${state.importOpen ? "" : "hidden"} style="margin-top:10px;display:flex;flex-direction:column;gap:8px">
         <textarea id="importBox" class="mono" rows="7" spellcheck="false" placeholder="Paste a flow JSON here" aria-label="Flow JSON"></textarea>
@@ -2795,8 +2796,9 @@ function flowAction(a, t) {
     commit(); render(); fit(); toast(`Loaded "${FLOW.title}".`, "Undo", undo);
   } else if (a === "reset") {
     if (Date.now() - resetArmed < 4000) {
-      resetArmed = 0; FLOW = normalizeFlow(buildFullExample()); state.sel = null; state.focus = null; state.choice = {};
-      commit(); render(); fit(); toast("Reset to the example flow.", "Undo", undo);
+      const t = resetTemplate();
+      resetArmed = 0; FLOW = normalizeFlow({ ...t.data(), template: t.id }); state.sel = null; state.focus = null; state.choice = {}; state.folded.clear();
+      commit(); render(); fit(); toast(`Reset to the "${t.title}" template.`, "Undo", undo);
     } else { resetArmed = Date.now(); renderSide(); setTimeout(() => { if (state.mode === "edit" && !state.sel && !state.focus) renderSide(); }, 4100); }
   } else return false;
 }
@@ -3784,8 +3786,15 @@ function showNewDemo() {
     <p class="muted">Each template is a working flow for one API. Select a step to send it with your own test keys, or press Run the flow live.</p>
     <div class="tpl-list">${TEMPLATES.map(t => `<button type="button" class="tpl" data-a="new-from" data-t="${t.id}"><b>${esc(t.title)}</b><span>${esc(t.desc)}</span></button>`).join("")}</div>`, { label: "New demo", wide: true });
 }
+/* What Reset goes back to: the template this demo was made from. Demos made before templates were remembered
+   are matched by their title; anything else resets to the Stripe example. */
+function resetTemplate() {
+  return TEMPLATES.find(t => t.id === FLOW.template)
+    || TEMPLATES.find(t => t.id !== "blank" && t.data().title === FLOW.title)
+    || TEMPLATES.find(t => t.id === "stripe");
+}
 async function newBlankDemo(kind = "blank") {
-  const t = TEMPLATES.find(x => x.id === kind) || TEMPLATES[0], data = normalizeFlow(t.data());
+  const t = TEMPLATES.find(x => x.id === kind) || TEMPLATES[0], data = normalizeFlow({ ...t.data(), template: t.id });
   const d = await saveAsNew(data.title, data);
   if (!d) return;
   closeModal(true); setDemo({ ...d, data }, true); setMode(kind === "blank" ? "edit" : "view");

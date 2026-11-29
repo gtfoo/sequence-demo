@@ -83,7 +83,7 @@ function person() {
   }
   return { pf, open, signInByLink, jar };
 }
-const click = (p, el) => el.dispatchEvent(new p.w.MouseEvent("click", { bubbles: true }));
+const click = (p, el) => { if (!el) throw new Error("click: the element isn't on the page (yet?)"); el.dispatchEvent(new p.w.MouseEvent("click", { bubbles: true })); };
 const btn = (p, re) => [...p.d.querySelectorAll("button")].find(b => re.test(b.textContent.trim()));
 const modalText = p => p.d.getElementById("sheet").textContent.replace(/\s+/g, " ");
 
@@ -325,7 +325,7 @@ try {
   q = await sam.open(`/d/${id}`);
   ok(await until(() => q.E("acct.demo && acct.demo.role") === "editor") && !q.d.getElementById("modeEdit").disabled, "the invitee, signed in, opens it as an editor");
   click(q, btn(q, /^My demos$/));
-  await until(() => q.E("home.on"));
+  await until(() => q.E("home.on") && q.d.querySelector('[data-a=home-sec][data-sec=shared]')); // Home draws after its list loads
   click(q, q.d.querySelector('[data-a=home-sec][data-sec=shared]'));
   ok(await until(() => /alex@example\.com · can edit/.test(q.d.getElementById("home").textContent)) && q.d.querySelector(`[data-card="${id}"] .thumb svg`), "and finds it under Shared with you on their home page, with a thumbnail");
   q.close();
@@ -419,7 +419,7 @@ try {
   { const body = JSON.parse(p.E("runLive.get('q3').res.body"));
     ok(body.status === "ended" && body.transcript.length === 2 && body.transcript[1].role === "agent" && body.model === "gpt-realtime" && p.E("__rt.closed") && p.E("__rt.micStopped"), "with the transcript, and the connection and microphone closed"); }
   click(p, p.d.querySelector("[data-a=home]"));
-  await until(() => p.E("home.on"));
+  await until(() => p.E("home.on") && btn(p, /\+ New demo/)); // Home draws after its list loads
   click(p, btn(p, /\+ New demo/));
   await until(() => p.d.querySelector('[data-a=new-from][data-t=elevenlabs]'));
   click(p, p.d.querySelector('[data-a=new-from][data-t=elevenlabs]'));

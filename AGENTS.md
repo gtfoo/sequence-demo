@@ -159,13 +159,19 @@ card payment with 3D Secure, an issuer decision and a refund.
   option (`parent`), so visibility and frames follow `pathOf(alt)`. A
   decision's branches stay contiguous in the list: `insertAt()` steps outside
   the whole block rather than between hidden branches.
+- **Folding** (sections and whole flows) is a view setting, `state.folded`, never
+  saved in the demo. `computeVisible()` builds `VIS_ALL` (every step the chosen
+  branches show; step numbers come from it) and `VIS` (minus folded runs, what
+  is drawn). Anything that must not skip folded steps (Run the flow, totals)
+  uses `VIS_ALL`. The selected step is unfolded automatically, except during a
+  run.
 - `normalizeFlow()` is the only way data enters (storage, import, reset). It
   remaps ids, drops dangling references and breaks parent loops.
 
 ## Tests
 
 `npm test` builds, then runs four suites: `tests/editor.test.js` (the page in
-jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates for every API, empty branches; 161 checks),
+jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates for every API, empty branches, folding; 174 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
 the real magic link; 39), `tests/run.test.mjs` (the relay against a local fake
 vendor; 23) and `tests/client.test.mjs` (the real page against a

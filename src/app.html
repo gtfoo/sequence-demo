@@ -163,6 +163,13 @@ button { font: inherit; color: inherit; }
 .lane-hit { fill: transparent; cursor: crosshair; }
 .lane-hit:hover { fill: color-mix(in srgb, var(--pc) 14%, transparent); }
 .sec-line { stroke: var(--line); stroke-width: 1; }
+.fold-t, .fold-row, .fold-flow { cursor: pointer; }
+.fold-t path, .fold-chev { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fold-t:hover path, .fold-flow:hover .fold-chev { stroke: var(--fg); }
+.fold-bg { fill: var(--panel); stroke: var(--line-2); stroke-dasharray: 3 3; }
+.fold-row:hover .fold-bg { stroke: var(--muted); }
+.fold-txt { font: 500 12px var(--sans); fill: var(--muted); }
+.fold-show { fill: var(--fg); font-weight: 600; }
 .sec-label { font: 600 10.5px var(--sans); fill: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
 .sec-bg { fill: var(--bg); }
 .band { fill: transparent; }
@@ -1127,8 +1134,8 @@ function normalizeFlow(f) {
 }
 /* ================= State ================= */
 let FLOW = null, loadedFromStorage = false;
-const state = { sel: null, focus: null, choice: {}, mode: "view", saved: "example", importOpen: false };
-let VIS = [], byId = {}, pById = {}, pIndex = {};
+const state = { sel: null, focus: null, choice: {}, mode: "view", saved: "example", importOpen: false, folded: new Set() };
+let VIS = [], VIS_ALL = [], FOLDS = [], byId = {}, pById = {}, pIndex = {};
 let hist = [], hIdx = -1, resetArmed = 0, lastSideKey = "";
 let LAYOUT = { secs: [], frames: [], groups: {}, addTop: null };
 let anchorsApi = null, commentMode = false, threadList = [], composerAnchor = null, placeQueued = false;
@@ -1180,17 +1187,63 @@ function emptyBranches() {
     const o = state.choice[d.id];
     if (!o || (d.parent && !pathOf(d.parent).every(p => state.choice[p.d] === p.o))) continue;
     const own = FLOW.messages.filter(m => m.alt && pathOf(m.alt).some(p => p.d === d.id));
-    if (!own.length || own.some(m => VIS.includes(m))) continue;
+    if (!own.length || own.some(m => VIS_ALL.includes(m))) continue;
     const at = FLOW.messages.indexOf(own[0]), pos = VIS.findIndex(v => FLOW.messages.indexOf(v) > at);
     out.push({ pos: pos < 0 ? VIS.length : pos, at, item: { id: "__empty_" + d.id, kind: "empty", alt: { d: d.id, o }, section: "" } });
   }
   return out.sort((a, b) => a.pos - b.pos || a.at - b.at);
 }
+/* Folding: a section (a run of steps under one heading) or a whole flow (everything after a divider) can be
+   collapsed to one row. It's a view setting (state.folded), not part of the demo. Step numbers count folded steps,
+   Run the flow still runs them (VIS_ALL), and the selected step is never folded away. */
 function computeVisible() {
-  FLOW.messages.forEach(m => { m._n = null; m._y = null; m._top = null; m._h = null; });
+  FLOW.messages.forEach(m => { m._n = null; m._y = null; m._top = null; m._h = null; m._sec = null; m._flowKey = null; });
   const ok = m => m.kind === "divider" || (isMsg(m) ? pById[m.from] && pById[m.to] : !!pById[m.at]);
-  VIS = FLOW.messages.filter(m => ok(m) && isVisible(m));
-  let n = 0; VIS.forEach(m => { if (isMsg(m)) m._n = ++n; });
+  VIS_ALL = FLOW.messages.filter(m => ok(m) && isVisible(m));
+  let n = 0; VIS_ALL.forEach(m => { if (isMsg(m)) m._n = ++n; });
+  // section runs: consecutive items with the same heading in the same branch
+  let flowKey = null, prev = null;
+  for (const m of VIS_ALL) {
+    if (m.kind === "divider") { flowKey = "flow:" + m.id; m._count = 0; prev = null; continue; }
+    m._flowKey = flowKey;
+    if (flowKey) { const dv = byId[flowKey.slice(5)]; if (dv) dv._count++; }
+    const path = JSON.stringify(pathOf(m.alt));
+    if (m.section && prev && prev.section === m.section && prev._path === path) m._sec = prev._sec;
+    else if (m.section) m._sec = "sec:" + m.id;
+    m._path = path; prev = m;
+  }
+  const sel = byId[state.sel];
+  if (sel && !(typeof flowRun !== "undefined" && flowRun.on)) { state.folded.delete(sel._sec); state.folded.delete(sel._flowKey); }
+  VIS = []; FOLDS = [];
+  for (const m of VIS_ALL) {
+    if (m.kind !== "divider" && m._flowKey && state.folded.has(m._flowKey)) continue;
+    if (m.kind !== "divider" && m._sec && state.folded.has(m._sec)) {
+      const f = FOLDS.find(x => x.key === m._sec);
+      if (f) { f.count += isMsg(m) ? 1 : 0; f.items++; }
+      else FOLDS.push({ pos: VIS.length, at: FLOW.messages.indexOf(m), key: m._sec, count: isMsg(m) ? 1 : 0, items: 1,
+        item: { id: "__fold_" + m.id, kind: "fold", foldKey: m._sec, foldFirst: m.id, section: m.section, alt: m.alt ? { ...m.alt } : undefined } });
+      continue;
+    }
+    VIS.push(m);
+  }
+  FOLDS.forEach(f => { f.item.count = f.count; f.item.items = f.items; });
+}
+function toggleFold(key) {
+  if (!key) return;
+  if (state.folded.has(key)) state.folded.delete(key);
+  else {
+    state.folded.add(key);
+    const sel = byId[state.sel];
+    if (sel && (sel._sec === key || sel._flowKey === key)) state.sel = null; // otherwise it would unfold straight away
+  }
+  render();
+}
+function foldAll(on) {
+  computeVisible();
+  if (on) VIS_ALL.forEach(m => { if (m._sec) state.folded.add(m._sec); });
+  else state.folded.clear();
+  const sel = byId[state.sel]; if (on && sel && sel._sec) state.sel = null;
+  render();
 }
 function pairOf(m) {
   if (!m) return null;
@@ -1246,7 +1299,7 @@ function renderCanvas() {
   const secs = [], frames = [], stack = [];
   const closeTop = () => { const fr = stack.pop(); fr.elseY = y + 6; y += F_FOOT; fr.bottom = y - 6; frames.push(fr); lastSec = null; };
   const empties = emptyBranches(), walk = VIS.slice();
-  empties.slice().reverse().forEach(e => walk.splice(e.pos, 0, e.item));
+  [...empties, ...FOLDS].sort((a, b) => a.pos - b.pos || a.at - b.at).reverse().forEach(e => walk.splice(e.pos, 0, e.item));
   walk.forEach(m => {
     const path = m.kind === "divider" ? [] : pathOf(m.alt);
     let k = 0;
@@ -1254,7 +1307,7 @@ function renderCanvas() {
     while (stack.length > k) closeTop();
     if (m.kind === "divider") { lastSec = null; m._flow = ++flowNo; m._top = y; m._h = DIV_H; m._y = y + DIV_H / 2; y += DIV_H; return; }
     for (let i = k; i < path.length; i++) { stack.push({ d: path[i].d, o: path[i].o, top: y, depth: i, optX: {} }); y += F_HEAD; lastSec = null; }
-    if (m.section !== lastSec) { lastSec = m.section; if (m.section) { secs.push({ label: m.section, y, depth: stack.length, first: m.id }); y += SEC; } }
+    if (m.section !== lastSec) { lastSec = m.section; if (m.section) { secs.push({ label: m.section, y, depth: stack.length, first: m.foldFirst || m.id, key: m.foldKey || m._sec, folded: !!m.foldKey }); y += SEC; } }
     const h = isMsg(m) ? ROW : ITEM_H;
     m._top = y; m._h = h; m._y = isMsg(m) ? y + 31 : y + h / 2; y += h;
   });
@@ -1263,7 +1316,7 @@ function renderCanvas() {
   let addTop = null;
   if (edit) { addTop = y + 8; y += ADD_H; }
   H = Math.max(y + 24, 220);
-  LAYOUT = { secs, frames, groups: {}, addTop, FX, FX2, empties: empties.map(e => e.item) };
+  LAYOUT = { secs, frames, groups: {}, addTop, FX, FX2, empties: empties.map(e => e.item), folds: FOLDS.map(f => f.item) };
   const fx0 = d => FX + d * FI, fx1 = d => FX2 - d * FI;
 
   // activation bars: sync request → its response, on the callee lifeline
@@ -1335,8 +1388,11 @@ function renderCanvas() {
     const x0 = d ? fx0(d - 1) + 1 : 0, x1 = d ? fx1(d - 1) - 1 : W, lx = d ? fx0(d - 1) + 10 : SX - 10;
     s.lx = lx; s.ly = ly;
     b += `<line class="sec-line" x1="${x0}" y1="${ly - 4}" x2="${x1}" y2="${ly - 4}"/>`;
-    b += `<rect class="sec-bg" x="${lx - 4}" y="${ly - 14}" width="${s.label.length * 7.6 + 14}" height="20"/>`;
-    b += `<text class="sec-label${edit ? " ed" : ""}" x="${lx}" y="${ly}"${ed("section:" + s.first)}>${esc(s.label)}</text>`;
+    const tx = s.key ? lx + 16 : lx;
+    b += `<rect class="sec-bg" x="${lx - 4}" y="${ly - 14}" width="${s.label.length * 7.6 + 14 + (tx - lx)}" height="20"/>`;
+    if (s.key) b += `<g class="fold-t" data-act="fold" data-k="${esc(s.key)}" role="button" tabindex="0" aria-expanded="${!s.folded}" aria-label="${s.folded ? "Expand" : "Collapse"} section ${esc(s.label)}">
+      <rect x="${lx - 4}" y="${ly - 14}" width="18" height="20" fill="transparent"/><path d="${s.folded ? `M${lx + 3} ${ly - 9} l4 4 l-4 4` : `M${lx + 1} ${ly - 7} l4 4 l4 -4`}"/></g>`;
+    b += `<text class="sec-label${edit ? " ed" : ""}" x="${tx}" y="${ly}"${ed("section:" + s.first)}>${esc(s.label)}</text>`;
   });
 
   bars.sort((a, c) => a.depth - c.depth).forEach(bar => {
@@ -1387,6 +1443,13 @@ function renderCanvas() {
     }
   });
 
+  LAYOUT.folds.forEach(f => {
+    const x0 = f.alt ? fx0(pathOf(f.alt).length - 1) + 16 : SX + 10;
+    const label = `${f.count ? `${f.count} step${f.count === 1 ? "" : "s"}` : `${f.items} item${f.items === 1 ? "" : "s"}`} hidden`;
+    b += `<g class="fold-row" data-act="fold" data-k="${esc(f.foldKey)}" role="button" tabindex="0" aria-label="Show ${esc(f.section)}: ${label}">
+      <rect class="fold-bg" x="${x0 - 6}" y="${f._top + 8}" width="${label.length * 7 + 74}" height="${ITEM_H - 16}" rx="${(ITEM_H - 16) / 2}"/>
+      <text class="fold-txt" x="${x0 + 6}" y="${f._top + ITEM_H / 2 + 4}">${label} · <tspan class="fold-show">Show</tspan></text></g>`;
+  });
   LAYOUT.empties.forEach(e => {
     b += `<text class="else-txt empty-branch" x="${fx0(pathOf(e.alt).length - 1) + 16}" y="${e._y + 4}">No steps in this branch${edit ? ". To put one here, set a step's Branch in its settings." : ": the flow carries on below."}</text>`;
   });
@@ -1403,6 +1466,11 @@ function renderCanvas() {
         <text class="div-k" x="16" y="${m._top + 27}">Flow ${m._flow}</text>
         <text class="div-t${edit ? " ed" : ""}" x="16" y="${m._top + 48}"${ed("title:" + m.id)}>${esc(m.title)}</text>
         ${m.note ? `<text class="div-n" x="${16 + Math.min(m.title.length * 9.4 + 24, 420)}" y="${m._top + 48}">${esc(m.note.length > 110 ? m.note.slice(0, 108) + "…" : m.note)}</text>` : ""}
+        ${m._count ? (() => { const fo = state.folded.has("flow:" + m.id), t = fo ? `Show ${m._count} hidden` : "Collapse", w = t.length * 6.8 + 34, x = Math.min(W, FLOW.participants.length * LANE + G) - w - 14;
+          return `<g class="fold-flow" data-act="fold" data-k="flow:${esc(m.id)}" role="button" tabindex="0" aria-expanded="${!fo}" aria-label="${fo ? "Expand" : "Collapse"} flow ${esc(m.title)}">
+            <rect class="sw-bg" x="${x}" y="${m._top + 22}" width="${w}" height="24" rx="12"/>
+            <path class="fold-chev" d="${fo ? `M${x + 12} ${m._top + 29} l4 5 l-4 5` : `M${x + 10} ${m._top + 31} l4 4 l4 -4`}"/>
+            <text class="sw-t" x="${x + 26}" y="${m._top + 38}">${t}</text></g>`; })() : ""}
       </g>`;
       return;
     }
@@ -2079,7 +2147,7 @@ function sideOverview() {
     ${decs.length ? `<p class="muted">Switch outcomes on the <b>alt</b> frames in the diagram.</p>` : ""}
     ${typeof flowButtonHTML === "function" && acct.api ? (() => { const bt = flowButtonHTML(); return bt ? `<section class="runbox"><h3>Run it live</h3><p class="fh">Send every step of the flow that goes to an API, in order, with your own test keys. Ids from each response flow into the next steps.</p><div class="run-row">${bt}<button class="btn" type="button" data-a="keys">API keys</button></div></section>` : ""; })() : ""}
     <div class="stats">
-      <div><b>${VIS.length}</b><span>messages</span></div>
+      <div><b>${VIS_ALL.filter(isMsg).length}</b><span>messages</span></div>
       <div><b>${FLOW.participants.length}</b><span>participants</span></div>
       <div><b>${hooks}</b><span>webhook${hooks === 1 ? "" : "s"}</span></div>
     </div>
@@ -2184,7 +2252,7 @@ function sideMessage(id) {
   const opt = optOf(m.alt);
   return `
     <button class="back" type="button" data-act="back">&larr; ${f ? esc(pById[f].name) : "Overview"}</button>
-    <div><div class="eyebrow">Step ${m._n} of ${VIS.length}${m.section ? " · " + esc(m.section) : ""}${opt ? ` · ${esc(opt.guard || opt.label)}` : ""}</div><h2>${esc(m.title)}</h2></div>
+    <div><div class="eyebrow">Step ${m._n} of ${VIS_ALL.filter(isMsg).length}${m.section ? " · " + esc(m.section) : ""}${opt ? ` · ${esc(opt.guard || opt.label)}` : ""}</div><h2>${esc(m.title)}</h2></div>
     ${commentBtn("step:" + m.id, "Comment on this step")}
     <div class="route">
       ${badges(m)}
@@ -2804,6 +2872,7 @@ function onActivate(e) {
     case "next": step(1); break;
     case "copy": copyBody(t); break;
     case "choose": setChoice(t.dataset.d, t.dataset.v); break;
+    case "fold": toggleFold(t.dataset.k); break;
     case "mode": setMode(t.dataset.v); break;
     case "theme": toggleTheme(); break;
     case "undo": undo(); break;
@@ -3020,6 +3089,8 @@ function menuForBlank(d) {
     n >= 1 ? { label: "New flow divider", run: () => addHere("divider", d) } : null,
     below && below.kind !== "divider" ? { label: `Start a new section at step ${below._n || ""}`.replace(/ $/, ""), run: () => startSectionAt(below) } : null,
     { sep: true },
+    VIS_ALL.some(m => m._sec && !state.folded.has(m._sec)) ? { label: "Collapse all sections", run: () => foldAll(true) } : null,
+    state.folded.size ? { label: "Expand everything", run: () => foldAll(false) } : null,
     { label: "Add participant", run: () => opAddParticipant() },
     { label: "Fit to screen", kbd: "0", run: () => fit() }
   ];
@@ -3335,7 +3406,7 @@ async function openDemo(id, push = true) {
 }
 function setDemo(d, push) {
   if (home.on) hideHome();
-  if (!acct.demo || acct.demo.id !== d.id) { if (typeof csClose === "function") csClose(); runLive.clear(); } // live results belong to the demo they ran in
+  if (!acct.demo || acct.demo.id !== d.id) { if (typeof csClose === "function") csClose(); runLive.clear(); state.folded.clear(); } // live results belong to the demo they ran in
   acct.demo = { id: d.id, version: d.version, role: d.role, visibility: d.visibility, title: d.title, owner: d.owner };
   acct.dirty = false; acct.saveError = null; acct.conflict = null;
   try { FLOW = normalizeFlow(d.data); } catch (_) { FLOW = normalizeFlow(buildFullExample()); }
@@ -4240,7 +4311,7 @@ async function sendStep(id, opts = {}) {
 /* The visible steps of the flow the selection is in (flows are split by dividers), or the first flow. */
 function currentFlowSteps() {
   const groups = [[]];
-  for (const m of VIS) { if (m.kind === "divider") groups.push([]); else groups[groups.length - 1].push(m); }
+  for (const m of VIS_ALL) { if (m.kind === "divider") groups.push([]); else groups[groups.length - 1].push(m); }
   const live = groups.filter(g => g.some(isMsg));
   const sel = state.sel && byId[state.sel];
   return (sel && live.find(g => g.includes(sel))) || live[0] || [];

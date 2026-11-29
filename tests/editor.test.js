@@ -426,6 +426,35 @@ async function catalogTests() {
   ok(E("FLOW.messages.filter(runnable).length") === 0, "CyberSource is illustrative until signing exists: nothing offers Send");
   E("localStorage.removeItem('sequence-demo:keys:v1')");
 
+  // collapsing sections and flows
+  E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.sel = null; state.folded.clear(); state.mode = 'view'; commit(); render()");
+  { const n3 = E("byId.c1._n"), total = E("VIS_ALL.filter(isMsg).length"), key = E("byId.m1._sec");
+    const tog = d.querySelector(`#bodyG [data-act="fold"][data-k="${key}"]`);
+    ok(!!tog && tog.getAttribute("aria-expanded") === "true", "each section heading has a collapse toggle");
+    click(tog);
+    ok(!E("VIS.includes(byId.m2)") && E("VIS_ALL.includes(byId.m2)") && E("LAYOUT.folds.length") === 1, "collapsing a section hides its steps behind one row");
+    ok(/\d+ steps hidden · Show/.test(d.getElementById("bodyG").textContent) && E("LAYOUT.secs.some(s => s.label === 'Checkout' && s.folded)"), "the row says how many steps are hidden, under the section's heading");
+    ok(E("byId.c1._n") === n3 && E("VIS_ALL.filter(isMsg).length") === total, "step numbers don't change when a section is folded");
+    ok(E("currentFlowSteps().includes(byId.m2)"), "Run the flow still includes the folded steps");
+    click(d.querySelector(`#bodyG .fold-row[data-k="${key}"]`));
+    ok(E("VIS.includes(byId.m2)") && !E("state.folded.size"), "clicking the row shows the section again"); }
+  { const key = E("byId.m1._sec");
+    click(d.querySelector(`#bodyG [data-act="fold"][data-k="${key}"]`));
+    E("state.sel = 'm2'; render()");
+    ok(E("VIS.includes(byId.m2)") && !E(`state.folded.has("${key}")`), "selecting a folded step opens its section"); }
+  { const before = E("VIS.length");
+    click(d.querySelector('#bodyG [data-act="fold"][data-k="flow:dv1"]'));
+    ok(E("VIS.filter(m => m._flowKey === 'flow:dv1').length") === 0 && E("VIS.includes(byId.dv2)") && E("VIS.includes(byId.r1)"), "collapsing a flow hides everything up to the next divider, and only that");
+    ok(/Show \d+ hidden/.test(d.querySelector('#bodyG [data-msg="dv1"]').textContent) && E("VIS.length") < before, "the divider says what's hidden");
+    ok(E("state.sel") === null, "a selection inside the collapsed flow is cleared");
+    click(d.querySelector('#bodyG [data-act="fold"][data-k="flow:dv1"]'));
+    ok(E("VIS.length") === before, "and it expands again"); }
+  E("foldAll(true)");
+  ok(E("VIS.filter(isMsg).length") === 0 && E("LAYOUT.folds.length") > 5, "Collapse all sections folds every heading");
+  E("foldAll(false)");
+  ok(E("state.folded.size") === 0 && E("VIS.filter(isMsg).length") > 20, "Expand everything brings them all back");
+  E("state.mode = 'edit'; render()");
+
   // start a new section at a step
   E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; commit(); render()");
   { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y"));

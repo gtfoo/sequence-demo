@@ -30,6 +30,13 @@ card payment with 3D Secure, an issuer decision and a refund.
   can republish the Artifact preview and ship to the box.
 - **Artifact preview:** https://claude.ai/artifact/Ri6Mhismbt4R3puzGrV74m
   (the owner's, private). Republish it from `src/app.html` with that URL.
+- **Three places, by URL.** Signed out, `/` is the Stripe example in the editor
+  (the owner's rule: keep it the landing page). Signed in, `/` is **Home**: a
+  Figma-style grid of their demos (Recent, Your demos, Shared with you, Public
+  gallery) with thumbnails drawn from a small outline the API sends
+  (`thumbOf()` in `server/demos.mjs`), search, sort and a card menu. `/?draft`
+  is the browser's own flow in the editor, and `/d/<id>` a saved demo. The
+  brand name in the top bar goes Home.
 - **Signing in is optional.** Signed out, edits save only in the browser
   (`localStorage` key `sequence-demo:flow:v1`; the old `seq-flow-v1` is read as
   a fallback). Signed in, a **demo** opened from My demos (or a `/d/<id>`
@@ -97,9 +104,9 @@ card payment with 3D Secure, an issuer decision and a refund.
 `npm test` builds, then runs three suites: `tests/editor.test.js` (the page in
 jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits; 122 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
-the real magic link; 37) and `tests/client.test.mjs` (the real page against a
-real server, as several people: sign-in, autosave, conflicts, sharing, gallery;
-40). Run it before calling anything
+the real magic link; 39) and `tests/client.test.mjs` (the real page against a
+real server, as several people: sign-in, home, autosave, conflicts, sharing,
+gallery; 54). The server suites take an OS-assigned free port each run. Run it before calling anything
 done, and against `out/index.html` after a build change
 (`node tests/editor.test.js out/index.html`). Change a check only when the
 example or the behaviour deliberately changed, and say so in the commit.

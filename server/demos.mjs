@@ -50,6 +50,24 @@ function checkFlow(data) {
 const cleanTitle = (t, data) => String(t || data?.title || "Untitled demo").trim().slice(0, 120) || "Untitled demo";
 const summaryOf = data => String(data?.summary || "").trim().slice(0, 300);
 
+/**
+ * A tiny outline of a diagram for list thumbnails: up to 8 participants (name,
+ * colour) and the first 16 arrows as [from, to, kind] by participant index.
+ * Small enough to send for every card; the full flow never leaves for a list.
+ */
+export function thumbOf(dataText) {
+  try {
+    const f = JSON.parse(dataText), P = (f.participants || []).slice(0, 8), idx = new Map(P.map((p, i) => [p.id, i]));
+    const kinds = { request: 0, response: 1, async: 2 };
+    const m = [];
+    for (const x of f.messages || []) {
+      if (m.length >= 16) break;
+      if (!(x.kind in kinds) || !idx.has(x.from) || !idx.has(x.to)) continue;
+      m.push([idx.get(x.from), idx.get(x.to), kinds[x.kind]]);
+    }
+    return { p: P.map(p => [String(p.name || "").slice(0, 24), String(p.color || "slate")]), m, n: (f.messages || []).filter(x => x.kind in kinds).length };
+  } catch { return { p: [], m: [], n: 0 }; }
+}
 function view(demo, role, extra = {}) {
   return {
     id: demo.id, title: demo.title, summary: demo.summary, visibility: demo.visibility, version: demo.version,
@@ -80,11 +98,11 @@ function loadDemo(id) { return getDb().prepare("SELECT * FROM demos WHERE id = ?
 demosRouter.get("/demos", async (req, res) => {
   const user = await needUser(req, res); if (!user) return;
   const db = getDb();
-  const owned = db.prepare("SELECT * FROM demos WHERE owner_id = ? ORDER BY updated_at DESC").all(user.id).map(d => view(d, "owner"));
+  const owned = db.prepare("SELECT * FROM demos WHERE owner_id = ? ORDER BY updated_at DESC").all(user.id).map(d => view(d, "owner", { thumb: thumbOf(d.data) }));
   const shared = db.prepare(`SELECT d.*, m.role AS member_role, u.email AS owner_email FROM demo_members m
                                JOIN demos d ON d.id = m.demo_id JOIN users u ON u.id = d.owner_id
                               WHERE m.email = ? AND d.owner_id <> ? ORDER BY d.updated_at DESC`).all(user.email.toLowerCase(), user.id)
-    .map(d => view(d, d.member_role, { owner: d.owner_email }));
+    .map(d => view(d, d.member_role, { owner: d.owner_email, thumb: thumbOf(d.data) }));
   res.json({ owned, shared });
 });
 
@@ -203,8 +221,8 @@ demosRouter.delete("/demos/:id/members/:email", async (req, res) => {
 // The public gallery
 demosRouter.get("/gallery", (req, res) => {
   const q = String(req.query.q || "").trim().toLowerCase().slice(0, 80);
-  const rows = getDb().prepare(`SELECT id, title, summary, published_at, updated_at FROM demos WHERE visibility = 'public'
+  const rows = getDb().prepare(`SELECT id, title, summary, published_at, updated_at, data FROM demos WHERE visibility = 'public'
                                  ${q ? "AND (lower(title) LIKE ? OR lower(summary) LIKE ?)" : ""} ORDER BY published_at DESC LIMIT 60`)
     .all(...(q ? [`%${q}%`, `%${q}%`] : []));
-  res.json({ demos: rows });
+  res.json({ demos: rows.map(({ data, ...d }) => ({ ...d, thumb: thumbOf(data) })) });
 });

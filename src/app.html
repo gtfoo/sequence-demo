@@ -75,7 +75,6 @@ button { font: inherit; color: inherit; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand-mark { width: 26px; height: 26px; border-radius: 6px; background: var(--ink); display: grid; place-items: center; flex: none; }
 .brand-mark svg { display: block; }
-.brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
 .brand-sep { color: var(--faint); }
 .brand h1 { font-weight: 500 !important; color: var(--fg-2); font-size: 15px; font-weight: 600; margin: 0; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34ch; }
 .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; font-size: 12.5px; background: var(--panel); }
@@ -344,6 +343,53 @@ body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transpa
 .gcard span { font-size: 12.5px; color: var(--fg-2); }
 .gcard small { font-size: 11.5px; color: var(--muted); }
 @media (max-width: 520px) { .invite { grid-template-columns: 1fr; } }
+
+/* Home */
+.brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; background: none; border: 0; padding: 0; cursor: pointer; color: var(--fg); }
+.brand-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.at-home .main, .at-home #modeSeg, .at-home #editTools, .at-home #focusSlot, .at-home .stepper, .at-home .brand-sep, .at-home #flowTitle { display: none !important; }
+.home { min-height: 0; overflow: auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); background: var(--bg); }
+.home-loading { padding: 24px; }
+.home-nav { display: flex; flex-direction: column; gap: 2px; padding: 20px 12px; border-right: 1px solid var(--line); background: var(--panel); padding-left: max(12px, env(safe-area-inset-left, 0px)); }
+.home-nav button { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; padding: 8px 12px; border: 0; border-radius: 8px; background: none; cursor: pointer; font-size: 13.5px; color: var(--fg-2); }
+.home-nav button:hover { background: var(--sel); color: var(--fg); }
+.home-nav button.on { background: var(--sel); color: var(--fg); font-weight: 600; }
+.home-nav button span { font: 500 11.5px var(--mono); color: var(--faint); }
+.home-main { padding-block: 22px 40px; padding-left: 28px; padding-right: max(28px, env(safe-area-inset-right, 0px)); min-width: 0; }
+.home-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
+.home-head h2 { font-size: 20px; letter-spacing: -0.015em; margin: 0; flex: 1; min-width: 140px; }
+.home-head input, .home-head select { border: 1px solid var(--line-2); border-radius: 8px; padding: 6px 10px; background: var(--panel); color: var(--fg); font: 400 13px var(--sans); height: 32px; box-sizing: border-box; }
+.home-head input { width: 220px; max-width: 100%; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.card { position: relative; min-width: 0; }
+.card-open { display: flex; flex-direction: column; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; text-align: left; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.card-open:hover, .card-open:focus-visible { border-color: var(--fg-2); box-shadow: 0 4px 18px rgb(0 0 0 / .08); }
+.thumb { display: block; aspect-ratio: 12 / 7; background: color-mix(in srgb, var(--bg) 70%, var(--panel)); border-bottom: 1px solid var(--line); max-width: 100%; }
+.thumb svg { display: block; width: 100%; height: 100%; }
+.th-box { fill: color-mix(in srgb, var(--pc) 22%, var(--panel)); stroke: var(--pc); stroke-width: 1; }
+.th-life { stroke: color-mix(in srgb, var(--pc) 45%, transparent); stroke-width: 1; stroke-dasharray: 2 3; }
+.th-a { stroke: var(--pc); stroke-width: 1.4; }
+.th-a.dash { stroke-dasharray: 3 2.5; }
+.th-h { fill: var(--pc); }
+.th-empty { font: 500 11px var(--sans); fill: var(--faint); }
+.card-meta { display: flex; flex-direction: column; gap: 2px; padding: 10px 40px 12px 12px; min-width: 0; }
+.card-meta b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-meta span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.draft .card-open { border-style: dashed; }
+.card-more { position: absolute; right: 6px; bottom: 10px; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; cursor: pointer; color: var(--muted); font-size: 16px; line-height: 1; }
+.card-more:hover, .card.menu-on .card-more { background: var(--sel); color: var(--fg); }
+.card-pop { position: absolute; right: 6px; bottom: 44px; z-index: 4; min-width: 190px; padding: 4px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / .16); }
+.card-pop button { text-align: left; padding: 7px 10px; border: 0; border-radius: 6px; background: none; cursor: pointer; font-size: 13px; color: var(--fg); }
+.card-pop button:hover, .card-pop button:focus-visible { background: var(--sel); outline: none; }
+.card-pop button.danger { color: var(--danger); }
+.home-empty { margin-top: 18px; }
+@media (max-width: 760px) {
+  .home { grid-template-columns: 1fr; }
+  .home-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); }
+  .home-nav button { white-space: nowrap; }
+  .home-main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+}
+@media (max-width: 960px) { .at-home .home { min-height: calc(100vh - 60px); } }
 /* Sidebar */
 .side { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; min-height: 0; }
 .side-inner {
@@ -517,7 +563,7 @@ pre.code { margin: 0; padding: 12px 14px; background: var(--code-bg); border-rad
       <div class="brand-mark" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 2v12M13 2v12" stroke="var(--on-ink)" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M3.5 5.5h8.5M10 3.6l2 1.9-2 1.9" stroke="var(--on-ink)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.5 10.5H4" stroke="var(--on-ink)" stroke-width="1.6" stroke-dasharray="2 1.6"/><path d="M6 8.6l-2 1.9 2 1.9" stroke="var(--on-ink)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
-      <span class="brand-name">Sequence Demo</span><span class="brand-sep" aria-hidden="true">/</span>
+      <button class="brand-name" type="button" data-a="home" title="Home">Sequence Demo</button><span class="brand-sep" aria-hidden="true">/</span>
       <h1 id="flowTitle">Card payment with Stripe</h1>
     </div>
     <div class="seg" role="group" aria-label="Mode" id="modeSeg">
@@ -560,6 +606,7 @@ pre.code { margin: 0; padding: 12px 14px; background: var(--code-bg); border-rad
     </div>
     <aside class="side" id="side" aria-live="polite"></aside>
   </div>
+  <main class="home" id="home" aria-label="Your demos" hidden></main>
   <div class="modal" id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
   <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastAct" hidden></button></div>
 </div>
@@ -2715,6 +2762,7 @@ document.addEventListener("click", onActivate);
 document.addEventListener("keydown", e => {
   if (e.target.matches && e.target.matches("input, textarea, select")) return;
   if (typeof modalOpen === "function" && modalOpen()) return;
+  if (typeof atHome === "function" && atHome()) return;
   const mod = e.metaKey || e.ctrlKey, k = e.key;
   if (state.mode === "edit") {
     if ((k === "ContextMenu" || (k === "F10" && e.shiftKey)) && (state.sel || state.focus)) { e.preventDefault(); openMenuForSelection(); return; }
@@ -3147,13 +3195,14 @@ async function addPasskey() {
 async function afterSignIn(back) {
   await refreshMe(); closeModal(true);
   if (back && /^\/d\//.test(back)) { const id = back.slice(3); history.replaceState({}, "", back); await openDemo(id, false); }
-  else backToDemoPath();
+  else { backToDemoPath(); if (acct.user && !acct.demo) await showHome(false); }
   renderTop(); if (acct.user) toast(`Signed in as ${acct.user.email}`);
 }
 async function signOut(everywhere) {
   if (everywhere) await apiCall("/api/me/signout-everywhere", { method: "POST", json: {} });
   await authPost("/api/auth/signout", { callbackUrl: location.origin + "/" });
   await refreshMe(); closeModal(true);
+  if (home.on) { hideHome(); history.replaceState({}, "", "/"); }
   if (acct.demo && acct.demo.visibility === "private") closeDemo(true);
   else if (acct.demo) { await openDemo(acct.demo.id, false); }
   renderTop(); toast(everywhere ? "Signed out on every device." : "Signed out.");
@@ -3178,6 +3227,7 @@ async function openDemo(id, push = true) {
   return true;
 }
 function setDemo(d, push) {
+  if (home.on) hideHome();
   acct.demo = { id: d.id, version: d.version, role: d.role, visibility: d.visibility, title: d.title, owner: d.owner };
   acct.dirty = false; acct.saveError = null; acct.conflict = null;
   try { FLOW = normalizeFlow(d.data); } catch (_) { FLOW = normalizeFlow(buildFullExample()); }
@@ -3192,7 +3242,7 @@ function closeDemo(push = true) {
   let f = null; try { const s = localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY); if (s) f = normalizeFlow(JSON.parse(s)); } catch (_) { f = null; }
   FLOW = f || normalizeFlow(buildFullExample());
   hist = [ser()]; hIdx = 0; state.sel = null; state.focus = null; state.choice = {};
-  if (push) history.pushState({}, "", "/");
+  if (push) history.pushState({}, "", acct.user ? "/?draft" : "/");
   document.title = "Sequence Demo";
   render(); fit();
 }
@@ -3255,7 +3305,8 @@ async function deleteDemo(id, btn) {
   const r = await apiCall(`/api/demos/${id}`, { method: "DELETE" });
   if (r.status !== 204) { toast((r.data && r.data.error) || "Couldn't delete it."); return; }
   if (acct.demo && acct.demo.id === id) closeDemo(true);
-  toast("Demo deleted."); showMyDemos();
+  toast("Demo deleted.");
+  if (home.on) { home.menuFor = null; await loadHome(); renderHome(); } else showMyDemos();
 }
 async function showMyDemos() {
   if (!acct.user) { showSignin({ reason: "Sign in to see your demos." }); return; }
@@ -3339,6 +3390,7 @@ function renderAccountBar() {
   const el = $("acctSlot"); if (!el) return;
   if (!acct.api) { el.innerHTML = ""; return; }
   let h = "";
+  if (home.on && acct.user) { el.innerHTML = `<button class="btn" type="button" data-a="gallery">Gallery</button><button class="btn icon-btn acct-btn" type="button" data-a="account" title="${esc(acct.user.email)}" aria-label="Account: ${esc(acct.user.email)}">${esc((acct.user.email[0] || "?").toUpperCase())}</button>`; return; }
   if (acct.demo) {
     const r = acct.demo.role;
     if (r === "owner" || r === "editor") h += `<button class="btn" type="button" data-a="share">${SHARE_ICON} Share${r === "owner" && acct.demo.visibility !== "private" ? ` <span class="vis-dot">${esc(VIS_SHORT[acct.demo.visibility])}</span>` : ""}</button>`;
@@ -3356,6 +3408,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest && e.target.closest("[data-a]");
   if (!b) { if (e.target.id === "modal") closeModal(); return; }
   const a = b.dataset.a;
+  if (HOME_ACTIONS.has(a)) { await homeAction(a, b); return; }
   switch (a) {
     case "close": closeModal(); break;
     case "signin": showSignin({}); break;
@@ -3365,7 +3418,7 @@ document.addEventListener("click", async e => {
     case "remove-passkey": await apiCall(`/api/me/passkeys/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" }); showAccount(); break;
     case "signout": signOut(false); break;
     case "signout-all": signOut(true); break;
-    case "my-demos": showMyDemos(); break;
+    case "my-demos": if (!(await showHome(true))) showMyDemos(); break;
     case "new-blank": newBlankDemo(); break;
     case "save-local": saveLocalAsDemo(); break;
     case "go-local": await flushSave(); closeModal(true); closeDemo(true); break;
@@ -3405,6 +3458,7 @@ document.addEventListener("input", e => {
 document.addEventListener("keydown", e => { if (modalOpen() && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeModal(); } }, true);
 window.addEventListener("popstate", async () => {
   closeModal(true);
+  if (home.on && (location.pathname !== "/" || location.search)) hideHome();
   const m = /^\/d\/([A-Za-z0-9]+)\/?$/.exec(location.pathname);
   if (m) { if (!acct.demo || acct.demo.id !== m[1]) await openDemo(m[1], false); }
   else if (acct.demo && !location.pathname.startsWith("/signin") && location.pathname !== "/gallery") { await flushSave(); closeDemo(false); }
@@ -3421,6 +3475,7 @@ async function route() {
   const m = /^\/d\/([A-Za-z0-9]+)\/?$/.exec(p);
   if (m) { if (!acct.demo || acct.demo.id !== m[1]) await openDemo(m[1], false); return; }
   if (p === "/gallery") return showGallery(false);
+  if (p === "/" && !location.search && acct.user) return showHome(false);
   if (p === "/signin") return showSignin({});
   if (p === "/signin/check-email") return showSignin({ view: "check" });
   if (p === "/signin/error") return showSignin({ error: new URLSearchParams(location.search).get("error") || "default" });
@@ -3433,6 +3488,170 @@ async function initAccount() {
     await route();
   } finally { acct.ready = true; }
 }
+
+/* ================= Home: a signed-in person's demos, Figma-style ================= */
+// Signed in, "/" is this page. Signed out, "/" stays the Stripe example in the editor.
+// "/?draft" opens this browser's own flow in the editor; "/d/<id>" a saved demo.
+const home = { on: false, sec: "recent", q: "", sort: "edited", data: null, gallery: null, menuFor: null };
+const atHome = () => home.on;
+const HOME_ACTIONS = new Set(["home", "home-sec", "card-menu", "open-draft", "draft-save", "card-copylink", "card-duplicate", "card-leave"]);
+const SECTIONS = [["recent", "Recent"], ["mine", "Your demos"], ["shared", "Shared with you"], ["gallery", "Public gallery"]];
+
+function thumbFromFlow(f) {
+  const P = (f.participants || []).slice(0, 8), idx = new Map(P.map((p, i) => [p.id, i])), kinds = { request: 0, response: 1, async: 2 }, m = [];
+  for (const x of f.messages || []) { if (m.length >= 16) break; if (x.kind in kinds && idx.has(x.from) && idx.has(x.to)) m.push([idx.get(x.from), idx.get(x.to), kinds[x.kind]]); }
+  return { p: P.map(p => [p.name || "", p.color || "slate"]), m, n: (f.messages || []).filter(x => x.kind in kinds).length };
+}
+function thumbSVG(t) {
+  const Wt = 240, Ht = 140, P = (t && t.p) || [], M = (t && t.m) || [], n = Math.max(P.length, 1), lane = Wt / n;
+  let s = `<svg viewBox="0 0 ${Wt} ${Ht}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">`;
+  P.forEach(([, color], i) => {
+    const x = lane * (i + 0.5), bw = Math.min(lane * 0.78, 64);
+    s += `<line class="th-life" style="${pcol(color)}" x1="${x}" y1="24" x2="${x}" y2="${Ht - 6}"/>`;
+    s += `<rect class="th-box" style="${pcol(color)}" x="${x - bw / 2}" y="8" width="${bw}" height="16" rx="4"/>`;
+  });
+  const step = M.length ? Math.min(9, (Ht - 44) / M.length) : 0;
+  M.forEach(([a, b, k], r) => {
+    if (a === b) return;
+    const y = 36 + r * step, x1 = lane * (a + 0.5), x2 = lane * (b + 0.5), dir = x2 > x1 ? 1 : -1;
+    s += `<g style="${pcol(P[a] ? P[a][1] : "slate")}"><line class="th-a${k === 1 ? " dash" : ""}" x1="${x1}" y1="${y}" x2="${x2 - dir * 4}" y2="${y}"/><path class="th-h" d="M${x2} ${y} l${-dir * 5} -2.5 v5 z"/></g>`;
+  });
+  if (!M.length) s += `<text class="th-empty" x="${Wt / 2}" y="${Ht / 2 + 18}" text-anchor="middle">No steps yet</text>`;
+  return s + `</svg>`;
+}
+
+async function loadHome() {
+  const r = await apiCall("/api/demos");
+  home.data = r.ok ? r.data : { owned: [], shared: [] };
+}
+async function loadHomeGallery() {
+  const r = await apiCall("/api/gallery");
+  home.gallery = r.ok ? r.data.demos : [];
+}
+function localDraft() {
+  let f = null, saved = false;
+  try { const s = localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY); if (s) { f = normalizeFlow(JSON.parse(s)); saved = true; } } catch (_) { f = null; }
+  return { flow: f || normalizeFlow(buildFullExample()), saved };
+}
+async function showHome(push = true) {
+  if (!acct.user) return false;
+  await flushSave();
+  if (acct.demo) closeDemo(false);
+  closeModal(true);
+  home.on = true; home.menuFor = null;
+  if (push && (location.pathname !== "/" || location.search)) history.pushState({}, "", "/");
+  document.title = "Home · Sequence Demo";
+  document.getElementById("app").classList.add("at-home");
+  $("home").hidden = false;
+  renderTop();
+  $("home").innerHTML = `<p class="muted home-loading">Loading your demos…</p>`;
+  await loadHome();
+  if (home.sec === "gallery") await loadHomeGallery();
+  renderHome();
+  return true;
+}
+function hideHome() {
+  if (!home.on) return;
+  home.on = false; home.menuFor = null;
+  document.getElementById("app").classList.remove("at-home");
+  $("home").hidden = true; $("home").innerHTML = "";
+  render(); fit();
+}
+function homeItems() {
+  const d = home.data || { owned: [], shared: [] };
+  let items;
+  if (home.sec === "mine") items = d.owned.map(x => ({ ...x, kind: "demo" }));
+  else if (home.sec === "shared") items = d.shared.map(x => ({ ...x, kind: "demo" }));
+  else if (home.sec === "gallery") items = (home.gallery || []).map(x => ({ ...x, kind: "public", role: "viewer" }));
+  else items = [...d.owned, ...d.shared].map(x => ({ ...x, kind: "demo" }));
+  const q = home.q.trim().toLowerCase();
+  if (q) items = items.filter(x => `${x.title} ${x.summary || ""} ${x.owner || ""}`.toLowerCase().includes(q));
+  items.sort(home.sort === "name" ? (a, b) => a.title.localeCompare(b.title) : (a, b) => String(b.updated_at || b.published_at).localeCompare(String(a.updated_at || a.published_at)));
+  if (home.sec === "recent" && !q) items = items.slice(0, 24);
+  return items;
+}
+function cardHTML(x) {
+  const menu = home.menuFor === x.id;
+  const shareInfo = x.kind === "public" ? "Public" : x.role === "owner" ? VIS_SHORT[x.visibility] || "" : `${x.owner || "Shared"} · can ${x.role === "editor" ? "edit" : "view"}`;
+  const when = x.kind === "public" ? `Published ${ago(x.published_at || x.updated_at)}` : `Edited ${ago(x.updated_at)}`;
+  return `<div class="card${menu ? " menu-on" : ""}" data-card="${esc(x.id)}">
+    <button class="card-open" type="button" data-a="open" data-id="${esc(x.id)}" aria-label="Open ${esc(x.title)}">
+      <span class="thumb">${thumbSVG(x.thumb)}</span>
+      <span class="card-meta"><b>${esc(x.title)}</b><span>${esc(when)}${shareInfo ? ` · ${esc(shareInfo)}` : ""}</span></span>
+    </button>
+    <button class="card-more" type="button" data-a="card-menu" data-id="${esc(x.id)}" aria-label="More actions for ${esc(x.title)}" aria-expanded="${menu}">⋯</button>
+    ${menu ? `<div class="card-pop" role="menu">
+      <button type="button" role="menuitem" data-a="open" data-id="${esc(x.id)}">Open</button>
+      ${x.kind === "public" || x.visibility !== "private" ? `<button type="button" role="menuitem" data-a="card-copylink" data-id="${esc(x.id)}">Copy link</button>` : `<button type="button" role="menuitem" data-a="card-copylink" data-id="${esc(x.id)}">Copy link (private)</button>`}
+      <button type="button" role="menuitem" data-a="card-duplicate" data-id="${esc(x.id)}">${x.role === "owner" ? "Duplicate" : "Copy to my demos"}</button>
+      ${x.role === "owner" ? `<button type="button" role="menuitem" class="danger" data-a="delete-demo" data-id="${esc(x.id)}">Delete</button>`
+        : x.kind === "demo" ? `<button type="button" role="menuitem" class="danger" data-a="card-leave" data-id="${esc(x.id)}">Remove from shared</button>` : ""}
+    </div>` : ""}
+  </div>`;
+}
+function draftCardHTML() {
+  const { flow, saved } = localDraft();
+  const menu = home.menuFor === "__draft";
+  return `<div class="card draft${menu ? " menu-on" : ""}" data-card="__draft">
+    <button class="card-open" type="button" data-a="open-draft" aria-label="Open this browser's draft">
+      <span class="thumb">${thumbSVG(thumbFromFlow(flow))}</span>
+      <span class="card-meta"><b>${esc(flow.title)}</b><span>${saved ? "Draft in this browser · not saved to your account" : "Example flow in this browser"}</span></span>
+    </button>
+    <button class="card-more" type="button" data-a="card-menu" data-id="__draft" aria-label="More actions for this browser's draft" aria-expanded="${menu}">⋯</button>
+    ${menu ? `<div class="card-pop" role="menu">
+      <button type="button" role="menuitem" data-a="open-draft">Open</button>
+      <button type="button" role="menuitem" data-a="draft-save">Save to my demos</button>
+    </div>` : ""}
+  </div>`;
+}
+function renderHome() {
+  const el = $("home"); if (!el || !home.on) return;
+  const d = home.data || { owned: [], shared: [] };
+  const counts = { recent: "", mine: d.owned.length, shared: d.shared.length, gallery: "" };
+  const items = homeItems(), title = (SECTIONS.find(s => s[0] === home.sec) || SECTIONS[0])[1];
+  const empty = home.q ? `No demos match "${esc(home.q)}".`
+    : home.sec === "shared" ? "Nothing has been shared with you yet. When someone invites you to a demo, it appears here."
+    : home.sec === "gallery" ? "No public demos yet. Publish one from its Share dialog."
+    : "No saved demos yet. Start a new one, or save this browser's draft.";
+  el.innerHTML = `
+    <nav class="home-nav" aria-label="Sections">
+      ${SECTIONS.map(([k, label]) => `<button type="button" class="${home.sec === k ? "on" : ""}" data-a="home-sec" data-sec="${k}" aria-current="${home.sec === k}">${label}${counts[k] !== "" ? ` <span>${counts[k]}</span>` : ""}</button>`).join("")}
+    </nav>
+    <section class="home-main">
+      <div class="home-head">
+        <h2>${title}</h2>
+        <input type="search" id="home-q" value="${esc(home.q)}" placeholder="Search demos" aria-label="Search demos" autocomplete="off">
+        <select id="home-sort" aria-label="Sort"><option value="edited"${home.sort === "edited" ? " selected" : ""}>Last edited</option><option value="name"${home.sort === "name" ? " selected" : ""}>Name</option></select>
+        <button class="btn btn-primary" type="button" data-a="new-blank">+ New demo</button>
+      </div>
+      <div class="grid" role="list">
+        ${home.sec === "recent" && !home.q ? draftCardHTML() : ""}
+        ${items.map(cardHTML).join("")}
+      </div>
+      ${items.length ? "" : `<p class="muted home-empty">${empty}</p>`}
+    </section>`;
+}
+async function homeAction(a, b) {
+  const id = b.dataset.id;
+  switch (a) {
+    case "home": if (acct.user) await showHome(true); else if (acct.demo) { await flushSave(); closeDemo(true); } return true;
+    case "home-sec": home.sec = b.dataset.sec; home.menuFor = null; if (home.sec === "gallery" && !home.gallery) await loadHomeGallery(); renderHome(); return true;
+    case "card-menu": home.menuFor = home.menuFor === id ? null : id; renderHome(); { const first = document.querySelector(`[data-card="${id}"] .card-pop button`); if (first) first.focus(); } return true;
+    case "open-draft": hideHome(); history.pushState({}, "", "/?draft"); { const { flow } = localDraft(); FLOW = flow; hist = [ser()]; hIdx = 0; state.sel = null; state.focus = null; state.choice = {}; render(); fit(); } document.title = "Sequence Demo"; return true;
+    case "draft-save": { const { flow } = localDraft(); FLOW = flow; hist = [ser()]; hIdx = 0; hideHome(); await saveLocalAsDemo(); return true; }
+    case "card-copylink": { const url = `${location.origin}/d/${id}`; home.menuFor = null; renderHome();
+      try { await navigator.clipboard.writeText(url); toast("Link copied."); } catch (_) { toast(url); } return true; }
+    case "card-duplicate": { home.menuFor = null; const r = await apiCall(`/api/demos/${id}/copy`, { method: "POST", json: {} });
+      if (!r.ok) { toast((r.data && r.data.error) || "Couldn't copy it."); return true; }
+      await loadHome(); home.sec = home.sec === "gallery" || home.sec === "shared" ? "mine" : home.sec; renderHome(); toast(`Added "${r.data.title}" to your demos.`); return true; }
+    case "card-leave": { home.menuFor = null; await apiCall(`/api/demos/${id}/members/${encodeURIComponent(acct.user.email)}`, { method: "DELETE" }); await loadHome(); renderHome(); toast("Removed from Shared with you."); return true; }
+  }
+  return false;
+}
+document.addEventListener("input", e => { if (e.target.id === "home-q") { home.q = e.target.value; const pos = e.target.selectionStart; renderHome(); const q = $("home-q"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (_) {} } } });
+document.addEventListener("change", e => { if (e.target.id === "home-sort") { home.sort = e.target.value; renderHome(); } });
+document.addEventListener("click", e => { if (home.menuFor && home.on && !(e.target.closest && e.target.closest(".card-pop, .card-more"))) { home.menuFor = null; renderHome(); } }, true);
+document.addEventListener("keydown", e => { if (home.on && home.menuFor && e.key === "Escape") { home.menuFor = null; renderHome(); } });
 
 /* ================= Boot ================= */
 rebuild();

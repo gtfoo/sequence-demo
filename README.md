@@ -16,6 +16,8 @@ Interactive sequence diagrams for presales demos.
   the method, path, headers, an example request and the response. The
   catalogs are rebuilt nightly from each vendor's published spec
   (`npm run catalog`).
+- **Home:** signed in, the start page lists your demos as cards with
+  thumbnails (recent, yours, shared with you, public), with search and sort.
 - **Accounts and sharing (optional):** sign in with an emailed link or a
   passkey to save demos to your account. Share a demo by link (view only),
   publish it to the public gallery, or invite someone by email to view or edit
@@ -34,7 +36,7 @@ It is one HTML file with no build dependencies:
 
 ```bash
 npm run build        # writes out/index.html
-npm test             # builds, then 199 end-to-end checks (page, API, page + API)
+npm test             # builds, then 215 end-to-end checks (page, API, page + API)
 ```
 
 Open `out/index.html` in a browser. Edits are saved in that browser only;

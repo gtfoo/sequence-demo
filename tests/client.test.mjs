@@ -3,6 +3,7 @@
 // cookie jar, signing in through the real magic link from the email outbox.
 // Usage: node tests/client.test.mjs   (needs out/ built: npm run build)
 import { spawn } from "node:child_process";
+import net from "node:net";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -12,7 +13,9 @@ import { JSDOM } from "jsdom";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = mkdtempSync(join(tmpdir(), "seqdemo-client-"));
-const PORT = 3990 + 5 + Math.floor(Math.random() * 4);
+// A port the OS says is free right now. A random pick from a few fixed ports
+// collided with the previous suite's server still releasing its port.
+const PORT = await new Promise((res, rej) => { const srv = net.createServer(); srv.once("error", rej); srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => res(port)); }); });
 const B = `http://127.0.0.1:${PORT}`;
 const OUTBOX = join(dir, "outbox.jsonl");
 let passed = 0, failed = 0;
@@ -87,13 +90,23 @@ try {
   const landed = await alex.signInByLink("alex@example.com");
   ok(landed === B + "/", "the emailed link signs in and returns to where they were");
   p.close(); p = await alex.open("/");
-  ok(p.E("acct.user && acct.user.email") === "alex@example.com" && btn(p, /^My demos$/), "signed in: My demos and the account button appear");
+  ok(p.E("acct.user && acct.user.email") === "alex@example.com" && p.d.querySelector("[data-a=account]"), "signed in: the account button appears");
 
-  // save the browser's flow as a demo
-  click(p, btn(p, /^My demos$/));
-  ok(await until(() => /Nothing saved yet/.test(modalText(p))), "My demos starts empty");
-  click(p, btn(p, /Save this flow as a demo/));
-  ok(await until(() => p.E("acct.demo && acct.demo.role") === "owner"), "Save this flow as a demo creates it");
+  // home
+  const homeText = () => p.d.getElementById("home").textContent.replace(/\s+/g, " ");
+  ok(await until(() => p.E("home.on") && !p.d.getElementById("home").hidden), "signed in, / is the home page");
+  ok(p.d.getElementById("app").classList.contains("at-home") && p.w.getComputedStyle(p.d.querySelector(".main")).display === "none", "the editor is hidden behind it");
+  ok(/Recent/.test(homeText()) && /Your demos/.test(homeText()) && /Shared with you/.test(homeText()) && /Public gallery/.test(homeText()), "with Recent, Your demos, Shared with you and Public gallery");
+  ok(p.d.querySelector('[data-card="__draft"] .thumb svg rect') && /Example flow in this browser/.test(homeText()), "this browser's flow shows as a card with a thumbnail");
+  click(p, p.d.querySelector('[data-a=home-sec][data-sec=mine]'));
+  ok(/No saved demos yet/.test(homeText()), "Your demos starts empty");
+  click(p, p.d.querySelector('[data-a=home-sec][data-sec=recent]'));
+
+  // save the browser's flow as a demo, from its card
+  click(p, p.d.querySelector('[data-a=card-menu][data-id="__draft"]'));
+  ok(btn(p, /^Save to my demos$/), "the draft card's menu offers Save to my demos");
+  click(p, btn(p, /^Save to my demos$/));
+  ok(await until(() => p.E("acct.demo && acct.demo.role") === "owner") && !p.E("home.on"), "Save to my demos creates it and opens it in the editor");
   const id = p.E("acct.demo.id");
   ok(p.w.location.pathname === `/d/${id}` && p.E("SAVED_TEXT()") === "Saved to your demos" && btn(p, /Share/), "the URL becomes /d/<id>, it says Saved, and Share appears");
   ok(p.w.localStorage.getItem("sequence-demo:flow:v1") === null, "the browser's own draft is left alone");
@@ -143,7 +156,9 @@ try {
   q = await sam.open(`/d/${id}`);
   ok(await until(() => q.E("acct.demo && acct.demo.role") === "editor") && !q.d.getElementById("modeEdit").disabled, "the invitee, signed in, opens it as an editor");
   click(q, btn(q, /^My demos$/));
-  ok(await until(() => /Shared with you/.test(modalText(q)) && /alex@example\.com · can edit/.test(modalText(q))), "and finds it under Shared with you");
+  await until(() => q.E("home.on"));
+  click(q, q.d.querySelector('[data-a=home-sec][data-sec=shared]'));
+  ok(await until(() => /alex@example\.com · can edit/.test(q.d.getElementById("home").textContent)) && q.d.querySelector(`[data-card="${id}"] .thumb svg`), "and finds it under Shared with you on their home page, with a thumbnail");
   q.close();
 
   // public gallery and copying
@@ -175,13 +190,33 @@ try {
   ok(!/og:title/.test(await (await stranger.pf(`${B}/d/${id}`)).text()), "and its preview says nothing about it");
   s.close();
 
-  // back to the browser draft, delete, sign out
+  // home again: search, sort, open, duplicate, draft, delete
   p.E("closeModal(true)");
-  click(p, btn(p, /^My demos$/));
-  await until(() => /Open this browser's draft/.test(modalText(p)));
-  click(p, btn(p, /Open this browser's draft/));
-  ok(await until(() => p.E("acct.demo") === null && p.w.location.pathname === "/"), "Open this browser's draft leaves the saved demo");
-  click(p, btn(p, /^My demos$/));
+  click(p, p.d.querySelector("[data-a=home]"));
+  ok(await until(() => p.E("home.on") && p.w.location.pathname === "/" && p.d.querySelector(`[data-card="${id}"]`)), "the brand name returns to home, where the demo has a card");
+  ok(/Private/.test(p.d.querySelector(`[data-card="${id}"]`).textContent) && p.d.querySelectorAll(`[data-card="${id}"] .thumb svg line.th-a`).length > 5, "the card shows how it's shared and a thumbnail of its arrows");
+  { const qi = p.d.getElementById("home-q"); qi.value = "zzz-nothing"; qi.dispatchEvent(new p.w.Event("input", { bubbles: true })); }
+  ok(/No demos match/.test(homeText()) && !p.d.querySelector(`[data-card="${id}"]`), "search filters the cards");
+  { const qi = p.d.getElementById("home-q"); qi.value = "laptop"; qi.dispatchEvent(new p.w.Event("input", { bubbles: true })); }
+  ok(p.d.querySelector(`[data-card="${id}"]`) && !p.d.querySelector('[data-card="__draft"]'), "and finds it by title");
+  { const qi = p.d.getElementById("home-q"); qi.value = ""; qi.dispatchEvent(new p.w.Event("input", { bubbles: true })); }
+  click(p, p.d.querySelector(`[data-a=card-menu][data-id="${id}"]`));
+  click(p, btn(p, /^Duplicate$/));
+  ok(await until(() => /Copy of Saved from my laptop/.test(homeText())), "Duplicate adds a copy to your demos");
+  { const s2 = p.d.getElementById("home-sort"); s2.value = "name"; s2.dispatchEvent(new p.w.Event("change", { bubbles: true })); }
+  { const titles = [...p.d.querySelectorAll('.card:not(.draft) .card-meta b')].map(b => b.textContent); ok(titles.join("|") === [...titles].sort((a, b) => a.localeCompare(b)).join("|") && titles.length >= 2, "Sort by name orders the cards"); }
+  click(p, p.d.querySelector(`[data-card="${id}"] .card-open`));
+  ok(await until(() => p.E("acct.demo && acct.demo.id") === id && !p.E("home.on") && p.w.location.pathname === `/d/${id}`), "clicking a card opens the demo");
+  p.w.history.back(); p.w.dispatchEvent(new p.w.PopStateEvent("popstate"));
+  ok(await until(() => p.E("home.on") && p.d.querySelector('[data-card="__draft"] .card-open')), "Back returns to home");
+  click(p, p.d.querySelector('[data-card="__draft"] .card-open'));
+  ok(await until(() => !p.E("home.on") && p.E("acct.demo") === null && p.w.location.search === "?draft"), "the draft card opens the browser's own flow at /?draft");
+  p.close(); p = await alex.open("/?draft");
+  ok(p.E("acct.user") && !p.E("home.on") && p.E("acct.demo") === null, "/?draft stays in the editor after a reload");
+  click(p, p.d.querySelector("[data-a=home]"));
+  await until(() => p.E("home.on") && p.d.querySelector('[data-a=home-sec][data-sec=mine]'));
+  click(p, p.d.querySelector('[data-a=home-sec][data-sec=mine]'));
+  click(p, p.d.querySelector(`[data-a=card-menu][data-id="${id}"]`));
   await until(() => p.d.querySelector(`[data-a=delete-demo][data-id="${id}"]`));
   const del = p.d.querySelector(`[data-a=delete-demo][data-id="${id}"]`);
   click(p, del); ok(/Click again/.test(del.textContent), "deleting asks for a second click");

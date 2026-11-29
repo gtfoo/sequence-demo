@@ -2,6 +2,7 @@
 // through the real magic-link flow (emails land in an outbox file instead of Resend).
 // Usage: node tests/api.test.mjs
 import { spawn } from "node:child_process";
+import net from "node:net";
 import { mkdtempSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -10,7 +11,9 @@ import { randomBytes } from "node:crypto";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = mkdtempSync(join(tmpdir(), "seqdemo-api-"));
-const PORT = 3990 + 5 + Math.floor(Math.random() * 4); // inside the dev block 3990-99
+// A port the OS says is free right now. A random pick from a few fixed ports
+// collided with the previous suite's server still releasing its port.
+const PORT = await new Promise((res, rej) => { const srv = net.createServer(); srv.once("error", rej); srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => res(port)); }); });
 const B = `http://127.0.0.1:${PORT}`;
 const OUTBOX = join(dir, "outbox.jsonl");
 let passed = 0, failed = 0;
@@ -69,6 +72,8 @@ try {
   ok(created.status === 201 && created.data.role === "owner" && created.data.visibility === "private" && /^[a-zA-Z0-9]{14}$/.test(created.data.id), "create a demo: private, owned, unguessable id");
   const id = created.data.id;
   ok((await alex.json("/api/demos")).data.owned.some(d => d.id === id && d.title === "Card payment"), "it is listed under my demos");
+  { const t = (await alex.json("/api/demos")).data.owned.find(d => d.id === id).thumb;
+    ok(t && t.p.length === 2 && t.p[0][0] === "A" && t.m.length === 2 && t.m[0].join() === "0,1,0" && t.n === 2, "the list carries a small thumbnail outline, not the whole flow"); }
   const save1 = await alex.json(`/api/demos/${id}`, { method: "PUT", json: { data: flow("Card payment v2", 3), version: 1 } });
   ok(save1.status === 200 && save1.data.version === 2 && save1.data.title === "Card payment v2", "save with the current version bumps it");
   const stale = await alex.json(`/api/demos/${id}`, { method: "PUT", json: { data: flow("Old tab"), version: 1 } });
@@ -109,6 +114,7 @@ try {
   await alex.json(`/api/demos/${id}`, { method: "PATCH", json: { visibility: "public" } });
   const gal = await anon.json("/api/gallery?q=sam");
   ok(gal.data.demos.some(d => d.id === id && d.published_at), "a public demo is in the gallery and searchable");
+  ok(gal.data.demos.every(d => d.thumb && !("data" in d)), "gallery entries have thumbnails and never the full flow");
   const copy = await eve.json(`/api/demos/${id}/copy`, { method: "POST", json: {} });
   ok(copy.status === 201 && copy.data.role === "owner" && copy.data.visibility === "private" && copy.data.title === "Copy of Edited by Sam", "anyone signed in can copy a public demo into their own");
   await alex.json(`/api/demos/${id}`, { method: "PATCH", json: { visibility: "private" } });

@@ -34,7 +34,7 @@ It is one HTML file with no build dependencies:
 
 ```bash
 npm run build        # writes out/index.html
-npm test             # builds, then 194 end-to-end checks (page, API, page + API)
+npm test             # builds, then 199 end-to-end checks (page, API, page + API)
 ```
 
 Open `out/index.html` in a browser. Edits are saved in that browser only;

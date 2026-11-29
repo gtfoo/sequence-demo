@@ -1342,9 +1342,13 @@ function vpSize() { const r = svg.getBoundingClientRect(); return { w: r.width, 
 function clampView() {
   const { w, h } = vpSize();
   const cw = W * view.s, ch = H * view.s, bodyH = h - HEAD_H * view.s;
-  const ax = 16, bx = w - cw - 16, ay = 0, by = bodyH - ch;
-  view.x = Math.min(Math.max(view.x, Math.min(ax, bx)), Math.max(ax, bx));
-  view.y = Math.min(Math.max(view.y, Math.min(ay, by)), Math.max(ay, by));
+  // A diagram that fits is held in place: centred across, and its first row right under
+  // the participants. One that doesn't fit pans only until its far edge is in view,
+  // never into empty space past either end.
+  if (cw + 32 <= w) view.x = (w - cw) / 2;
+  else view.x = Math.min(16, Math.max(w - cw - 16, view.x));
+  if (ch <= bodyH) view.y = 0;
+  else view.y = Math.min(0, Math.max(bodyH - ch, view.y));
 }
 function applyView() {
   clampView();

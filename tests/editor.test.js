@@ -348,6 +348,30 @@ async function catalogTests() {
     const o = order(); ok(o.indexOf("m4") === before.indexOf("m4") + 1 && !E("pairOrderBroken()"), "ordinary moves are unchanged");
     click(d.getElementById("undoBtn")); }
 
+  // panning stays within the diagram
+  {
+    const svgv = d.getElementById("view");
+    const wheel = (dx, dy) => svgv.dispatchEvent(new w.WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: dx, deltaY: dy }));
+    // a short diagram: two participants, one call
+    E("FLOW = normalizeFlow({ title: 't', participants: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], messages: [{ id: 'q', kind: 'request', from: 'a', to: 'b', title: 'Q' }, { id: 'r', kind: 'response', from: 'b', to: 'a', title: 'R', pair: 'q' }] }); state.mode = 'view'; render(); fit()");
+    wheel(0, -400); wheel(0, 400); wheel(0, -900);
+    ok(E("view.y") === 0, "a diagram that fits cannot be panned up or down away from the participants");
+    const cx = E("view.x"); wheel(-300, 0); wheel(300, 0);
+    ok(E("view.x") === cx && Math.abs(E("view.x") - (1000 - E("W") * E("view.s")) / 2) < 0.01, "and stays centred across");
+    { const v = E("view"), r = [toClient(0, 0), v.y]; const svgEl = svgv;
+      const pd = new w.MouseEvent("pointerdown", { bubbles: true, clientX: 500, clientY: 400, button: 0 }); Object.defineProperty(pd, "pointerId", { value: 1 }); svgEl.dispatchEvent(pd);
+      ptr("pointermove", svgEl, 500, 600); ptr("pointerup", svgEl, 500, 600);
+      ok(E("view.y") === 0, "dragging does not move it either"); }
+    // a long diagram: pans, but never past its ends
+    E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; render(); fit()");
+    wheel(0, -5000);
+    ok(E("view.y") === 0, "a long diagram cannot be pulled down past its first row");
+    wheel(0, 100000);
+    const bodyH = 700 - E("HEAD_H * view.s"), bottom = E("view.y") + E("H * view.s");
+    ok(E("view.y") < 0 && Math.abs(bottom - bodyH) < 0.5, "and scrolls only until its last row reaches the bottom");
+    E("state.mode = 'edit'; commit(); render(); fit()");
+  }
+
   // right-click menu
   const ctx = (el, cx, cy) => { const ev = new w.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: 2 }); el.dispatchEvent(ev); return ev.defaultPrevented; };
   const menu = () => d.getElementById("cmenu");

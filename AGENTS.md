@@ -95,7 +95,7 @@ card payment with 3D Secure, an issuer decision and a refund.
 ## Tests
 
 `npm test` builds, then runs three suites: `tests/editor.test.js` (the page in
-jsdom: clicks, drags, keys, the API picker, the right-click menu; 117 checks),
+jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits; 122 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
 the real magic link; 37) and `tests/client.test.mjs` (the real page against a
 real server, as several people: sign-in, autosave, conflicts, sharing, gallery;

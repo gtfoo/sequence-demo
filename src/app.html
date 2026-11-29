@@ -431,6 +431,19 @@ body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transpa
 .cs-cards { font-size: 12px; color: var(--muted); }
 .cs-cards code { font-size: 11.5px; }
 .cs-cards ul { margin: 6px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; }
+.cs-call { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.cs-orb { width: 14px; height: 14px; border-radius: 50%; background: var(--faint); flex: none; }
+.cs-orb.on { background: var(--c-green); animation: runpulse 1.6s ease-in-out infinite; }
+.cs-orb.talk { background: var(--c-violet); animation-duration: .7s; }
+.cs-lines { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.cs-l b { font-weight: 600; margin-right: 4px; }
+.cs-l.user b { color: var(--c-blue); }
+.cs-l.agent b { color: var(--c-violet); }
+.cs-l.error { color: var(--c-red); }
+.tpl-list { display: grid; gap: 8px; margin-top: 12px; }
+.tpl { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; }
+.tpl:hover, .tpl:focus-visible { border-color: var(--line-2); background: var(--sel); }
+.tpl span { color: var(--muted); font-size: 12.5px; }
 .optlive { width: 100%; font-size: 12px; margin-top: 4px; }
 .runbar { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: 12.5px; box-shadow: 0 6px 20px rgb(0 0 0 / .2); }
 .runbar .btn { background: transparent; color: var(--on-ink); border-color: color-mix(in srgb, var(--on-ink) 40%, transparent); }
@@ -2252,7 +2265,7 @@ function sideEditMessage(m) {
            ${fld("Responds to", dropdown("msg", "pair", [["", "Nothing (unpaired)"], ...reqs.map(r => [r.id, `${r._n ? "Step " + r._n + " · " : "Hidden · "}${r.title}`])], m.pair || ""))}`
         : `${apiPicker(m)}<div class="row2 r-method">${fld("Method", inp("msg", "method", m.method || "", 'placeholder="POST"'))}${fld("Path or endpoint", inp("msg", "path", m.path || "", 'placeholder="/v1/…"'))}</div>
            ${m.kind === "request" ? (pair ? `<button class="pairlink" type="button" data-msg="${pair.id}"><span>Response · step ${pair._n}</span><b>${esc(pair.title)} &rarr;</b></button>` : `<button class="btn" type="button" data-act="add-response">+ Add response arrow</button>`) : ""}`}
-      ${m.kind === "request" && runVendorOf(m) === "stripe" ? fld("Customer screen", dropdown("msg", "sdk", [["", "No: send it through the API"], ...Object.entries(SDKS).map(([k, x]) => [k, x.label])], sdkOf(m) || ""), "With a Stripe publishable key, this step runs on a real checkout screen with Stripe.js") : ""}
+      ${m.kind === "request" && Object.values(SDKS).some(x => x.vendor === runVendorOf(m)) ? fld("Customer screen", dropdown("msg", "sdk", [["", "No: send it through the API"], ...Object.entries(SDKS).filter(([, x]) => x.vendor === runVendorOf(m)).map(([k, x]) => [k, x.label])], sdkOf(m) || ""), "Runs this step for real in the browser, on a customer screen over the diagram") : ""}
       ${fld("Label on the diagram", inp("msg", "ep", m.ep || "", `placeholder="${esc(epText({ ...m, ep: undefined }) || "Shown under the arrow")}"`), "Leave empty to show the method and path")}
       <div class="row2">${fld("Section", inp("msg", "section", m.section || "", 'list="secList"'))}${fld("Branch", dropdown("msg", "alt", altOpts, altVal(m)))}</div>
       <datalist id="secList">${sections.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>
@@ -3302,6 +3315,7 @@ async function openDemo(id, push = true) {
 }
 function setDemo(d, push) {
   if (home.on) hideHome();
+  if (!acct.demo || acct.demo.id !== d.id) { if (typeof csClose === "function") csClose(); runLive.clear(); } // live results belong to the demo they ran in
   acct.demo = { id: d.id, version: d.version, role: d.role, visibility: d.visibility, title: d.title, owner: d.owner };
   acct.dirty = false; acct.saveError = null; acct.conflict = null;
   try { FLOW = normalizeFlow(d.data); } catch (_) { FLOW = normalizeFlow(buildFullExample()); }
@@ -3362,12 +3376,100 @@ async function saveLocalAsDemo() {
   setDemo({ ...d, data }, true);
   toast(`Saved "${d.title}" to your demos. It's private until you share it.`);
 }
-async function newBlankDemo() {
-  const data = { version: 1, title: "Untitled demo", summary: "", groups: [], decisions: [], messages: [],
-    participants: [{ id: "client", name: "Client", color: "blue", sub: "" }, { id: "api", name: "API", color: "violet", sub: "" }], settings: { autoResponse: true } };
+/* ---------------- templates for a new demo ---------------- */
+/* A voice agent: the server gets a short-lived credential, the browser opens the call. */
+function voiceTemplate(vendor) {
+  const oa = vendor === "openai", V = oa ? { id: "openai", name: "OpenAI", sub: "Realtime API" } : { id: "elevenlabs", name: "ElevenLabs", sub: "Agents Platform" };
+  const app = { group: "app" };
+  const participants = [
+    { id: "customer", name: "Caller", sub: "A person", color: "slate", role: "Talks to the agent", checklist: ["Presses Talk", "Allows the microphone", "Talks; hears the agent reply"] },
+    { id: "frontend", name: "Web app", sub: "Browser", color: "blue", ...app, role: "Client side", checklist: ["Never holds the API key", oa ? "Opens a WebRTC call with a short-lived key" : "Starts the conversation with the ElevenLabs SDK and a signed URL", "Plays the agent's audio, shows the transcript"] },
+    { id: "backend", name: "Your server", sub: "API key lives here", color: "teal", ...app, role: "Server side", checklist: ["Holds the API key", oa ? "Mints a client secret per call" : "Gets a signed URL per conversation", "Decides who may talk to the agent"] },
+    { id: V.id, name: V.name, sub: V.sub, color: "violet", api: V.id, checklist: oa ? ["Runs speech in, reasoning and speech out in one model", "Sends events on the data channel"] : ["Runs the agent you configured: voice, prompt, tools, knowledge base", "Streams audio and transcript events"] }
+  ];
+  const cred = oa ? "ek_68af1c2e9e5c8190a1b2c3d4e5f6a7b8" : "wss://api.elevenlabs.io/v1/convai/conversation?agent_id=agent_01jx9c8f2qe7tbv3m5k4w6r8z0&conversation_signature=cvtkn_01jx9c…";
+  const messages = [
+    { id: "u1", section: "Start", kind: "async", ui: true, from: "customer", to: "frontend", title: "Press Talk", method: "User action", path: "clicks the microphone button", ep: "clicks Talk", format: "fields", body: [["Action", "Clicks Talk"]], note: "A person, not a system." },
+    { id: "q1", section: "Start", kind: "request", from: "frontend", to: "backend", title: "Ask for a voice session", method: "POST", path: "/api/voice/session", pair: "r1", headers: { "Content-Type": "application/json" }, body: {},
+      note: `The browser never holds your ${V.name} API key. It asks your own server, which can check who the caller is first.` },
+    oa ? { id: "q2", section: "Start", kind: "request", from: "backend", to: "openai", title: "Create a client secret", method: "POST", path: "/v1/realtime/client_secrets", pair: "r2",
+      headers: { "Authorization": "Bearer sk-proj-…", "Content-Type": "application/json" },
+      body: { expires_after: { anchor: "created_at", seconds: 600 }, session: { type: "realtime", model: "gpt-realtime", instructions: "You are a friendly support agent for Acme Telecom. Keep each answer to one or two short sentences.",
+        audio: { input: { transcription: { model: "gpt-4o-mini-transcribe" } }, output: { voice: "marin" } } } },
+      code: `const r = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
+  method: "POST",
+  headers: { Authorization: \`Bearer \${process.env.OPENAI_API_KEY}\`, "Content-Type": "application/json" },
+  body: JSON.stringify({ session: { type: "realtime", model: "gpt-realtime", instructions } }),
+});
+const { value } = await r.json();   // ek_…, good for one call`,
+      note: "Server to server, with the real API key. The session settings (model, voice, instructions) are fixed here, so the browser can't change them. Edit the instructions to fit your demo." }
+    : { id: "q2", section: "Start", kind: "request", from: "backend", to: "elevenlabs", title: "Get a signed URL", method: "GET", path: "/v1/convai/conversation/get-signed-url?agent_id={agent_id}", pair: "r2",
+      headers: { "xi-api-key": "sk_…" }, format: "none",
+      code: `const r = await fetch(
+  \`https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=\${AGENT_ID}\`,
+  { headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY } }
+);
+const { signed_url } = await r.json();   // valid for 15 minutes`,
+      note: "Replace {agent_id} in the path with your agent's ID (ElevenLabs → Agents → your agent). The agent's voice, prompt and tools are set up in ElevenLabs." },
+    { id: "r2", section: "Start", kind: "response", from: V.id, to: "backend", title: oa ? "Client secret" : "Signed URL", status: "200 OK", pair: "q2", headers: { "Content-Type": "application/json" },
+      body: oa ? { value: cred, expires_at: 1764340812, session: { type: "realtime", object: "realtime.session", id: "sess_C9xR2mKq7Lw1", model: "gpt-realtime" } } : { signed_url: cred },
+      note: oa ? "A short-lived key that works for this one session and nothing else." : "A one-off link to a conversation with this agent. It expires, so get a new one per call." },
+    { id: "r1", section: "Start", kind: "response", from: "backend", to: "frontend", title: oa ? "Short-lived key" : "Signed URL", status: "200 OK", pair: "q1", headers: { "Content-Type": "application/json" },
+      body: oa ? { client_secret: cred } : { signed_url: cred }, note: "Only the short-lived credential goes to the browser." },
+    oa ? { id: "q3", section: "Call", kind: "request", from: "frontend", to: "openai", title: "Open the call over WebRTC", method: "POST", path: "/v1/realtime/calls", ep: "POST /v1/realtime/calls · SDP", pair: "r3", sdk: "openai.realtime",
+      headers: { "Authorization": "Bearer ek_68af…", "Content-Type": "application/sdp" }, format: "fields", illustrative: true,
+      body: [["Body", "SDP offer: the microphone track and a data channel named oai-events"]],
+      code: `const pc = new RTCPeerConnection();
+pc.ontrack = e => (audio.srcObject = e.streams[0]);
+const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+pc.addTrack(mic.getTracks()[0]);
+const events = pc.createDataChannel("oai-events");
+await pc.setLocalDescription(await pc.createOffer());
+const r = await fetch("https://api.openai.com/v1/realtime/calls", {
+  method: "POST", body: pc.localDescription.sdp,
+  headers: { Authorization: \`Bearer \${clientSecret}\`, "Content-Type": "application/sdp" },
+});
+await pc.setRemoteDescription({ type: "answer", sdp: await r.text() });`,
+      note: "Client side, straight to OpenAI. On a live run this opens a real call from this browser: allow the microphone and talk." }
+    : { id: "q3", section: "Call", kind: "request", from: "frontend", to: "elevenlabs", title: "Start the conversation", method: "WSS", path: "wss://api.elevenlabs.io/v1/convai/conversation", ep: "WebSocket · signed URL", pair: "r3", sdk: "elevenlabs.conversation",
+      format: "fields", illustrative: true, body: [["signedUrl", "from your server"], ["Audio", "Microphone in, the agent's voice out"]],
+      code: `import { Conversation } from "@elevenlabs/client";
+const conversation = await Conversation.startSession({
+  signedUrl,
+  onMessage: ({ source, message }) => showLine(source, message),
+  onModeChange: ({ mode }) => setSpeaking(mode === "speaking"),
+});`,
+      note: "Client side, straight to ElevenLabs. On a live run this opens a real conversation from this browser: allow the microphone and talk." },
+    { id: "r3", section: "Call", kind: "response", from: V.id, to: "frontend", title: oa ? "SDP answer" : "Conversation started", status: oa ? "201 Created" : "101 Switching Protocols", pair: "q3", format: "fields", illustrative: true,
+      body: oa ? [["Body", "SDP answer"], ["Then", "Audio both ways over WebRTC, events on the data channel"]] : [["First event", "conversation_initiation_metadata"], ["Then", "Audio chunks and transcript events both ways"]] },
+    { id: "a1", section: "Call", kind: "async", ui: true, from: "customer", to: "frontend", title: "Talk", method: "Voice", path: "speaks into the microphone", ep: "speaks", format: "fields", body: [["Caller", "Hi, my internet keeps dropping out."]] },
+    { id: "a2", section: "Call", kind: "async", from: V.id, to: "frontend", title: "Spoken reply and transcript", method: oa ? "Data channel" : "WebSocket", path: oa ? "response.output_audio_transcript.done" : "agent_response", ep: oa ? "events · oai-events" : "events",
+      body: oa ? { type: "response.output_audio_transcript.done", transcript: "Sorry about that. Let's restart your router first: unplug it for ten seconds." } : { type: "agent_response", agent_response_event: { agent_response: "Sorry about that. Let's restart your router first: unplug it for ten seconds." } },
+      note: "The audio plays as it arrives; the transcript events let the page show what was said." },
+    { id: "a3", section: "Call", kind: "async", ui: true, from: "frontend", to: "customer", title: "Hear the agent", method: "Screen", path: "audio plays, transcript shows", ep: "audio + transcript", format: "fields", body: [["Audio", "The agent's voice"], ["Screen", "A live transcript"]] },
+    { id: "x1", section: "Call", kind: "end", at: "customer", title: "Hang up" }
+  ];
+  return { version: 1, title: oa ? "Voice agent with OpenAI Realtime" : "Voice agent with ElevenLabs",
+    summary: oa ? "A caller talks to a voice agent in the browser. The server mints a short-lived key with the real API key; the browser opens a WebRTC call straight to OpenAI." : "A caller talks to an ElevenLabs agent in the browser. The server gets a signed URL with the real API key; the browser opens the conversation with the ElevenLabs SDK.",
+    groups: [{ id: "app", label: "Your app" }], decisions: [], participants, messages, settings: { autoResponse: true } };
+}
+const TEMPLATES = [
+  { id: "blank", title: "Blank", desc: "Two participants, ready to build.", data: () => ({ version: 1, title: "Untitled demo", summary: "", groups: [], decisions: [], messages: [],
+    participants: [{ id: "client", name: "Client", color: "blue", sub: "" }, { id: "api", name: "API", color: "violet", sub: "" }], settings: { autoResponse: true } }) },
+  { id: "stripe", title: "Card payment with Stripe", desc: "Payment Element, 3D Secure, an issuer decision and a refund. Runs live with Stripe.js.", data: () => buildFullExample() },
+  { id: "openai", title: "Voice agent with OpenAI Realtime", desc: "Server mints a short-lived key; the browser talks to the model over WebRTC.", data: () => voiceTemplate("openai") },
+  { id: "elevenlabs", title: "Voice agent with ElevenLabs", desc: "Server gets a signed URL; the browser runs the conversation with the ElevenLabs SDK.", data: () => voiceTemplate("elevenlabs") }
+];
+function showNewDemo() {
+  openModal(`<div class="eyebrow">New demo</div><h2>Start from</h2>
+    <div class="tpl-list">${TEMPLATES.map(t => `<button type="button" class="tpl" data-a="new-from" data-t="${t.id}"><b>${esc(t.title)}</b><span>${esc(t.desc)}</span></button>`).join("")}</div>`, { label: "New demo" });
+}
+async function newBlankDemo(kind = "blank") {
+  const t = TEMPLATES.find(x => x.id === kind) || TEMPLATES[0], data = normalizeFlow(t.data());
   const d = await saveAsNew(data.title, data);
   if (!d) return;
-  closeModal(true); setDemo({ ...d, data }, true); setMode("edit");
+  closeModal(true); setDemo({ ...d, data }, true); setMode(kind === "blank" ? "edit" : "view");
+  if (kind !== "blank") toast(`"${data.title}" is in your demos. Select a step to send it for real, or press Run the flow live.`);
 }
 async function copyDemo(id) {
   const r = await apiCall(`/api/demos/${id}/copy`, { method: "POST", json: {} });
@@ -3490,6 +3592,7 @@ document.addEventListener("click", async e => {
     case "flow-stop": flowRun.stop = true; csCancel("Stopped."); renderRunBar(); break;
     case "cs-pay": csPay(); break;
     case "cs-close": csClose(); break;
+    case "cs-hangup": voiceEnd("customer"); break;
     case "keys": showKeys(b.dataset.vendor); break;
     case "keys-clear": saveKeys({}); showKeys(); toast("Removed every key from this browser."); break;
     case "signin": showSignin({}); break;
@@ -3500,7 +3603,8 @@ document.addEventListener("click", async e => {
     case "signout": signOut(false); break;
     case "signout-all": signOut(true); break;
     case "my-demos": if (!(await showHome(true))) showMyDemos(); break;
-    case "new-blank": newBlankDemo(); break;
+    case "new-blank": showNewDemo(); break;
+    case "new-from": newBlankDemo(b.dataset.t); break;
     case "save-local": saveLocalAsDemo(); break;
     case "go-local": await flushSave(); closeModal(true); closeDemo(true); break;
     case "open": closeModal(true); await openDemo(b.dataset.id, true); break;
@@ -3880,11 +3984,11 @@ async function sendStep(id, opts = {}) {
   const m = byId[id]; if (!m || !runnable(m) || runBusy) return null;
   let out;
   if (browserStep(m)) {
-    const intent = liveIntentBefore(m);
-    if (!intent) { const e = "Send Create PaymentIntent first: the customer screen needs its client_secret."; if (!opts.quiet) toast(e); return { error: e }; }
-    if (RUN_VENDORS.stripe.live({ pk: stripePk() }) && !opts.liveOk && liveArmed !== id) { armLive(id); return null; }
+    const S = SDKS[sdkOf(m)], ctx = S.context(m);
+    if (ctx.error) { if (!opts.quiet) toast(ctx.error); return { error: ctx.error }; }
+    if (S.live && S.live() && !opts.liveOk && liveArmed !== id) { armLive(id); return null; }
     liveArmed = null; runBusy = id; renderSide();
-    out = await runBrowserStep(m, intent);
+    out = await runBrowserStep(m, ctx);
   } else {
     const b = buildRun(m);
     if (b.error) { if (!opts.quiet) { toast(b.error); if (b.needKeys) showKeys(b.vendor); } return { error: b.error }; }
@@ -3924,7 +4028,7 @@ async function runFlow() {
   const keys = loadKeys(), vendors = [...new Set(steps.filter(m => !browserStep(m)).map(runVendorOf))];
   const missing = vendors.filter(v => !vendorKeysReady(v, keys[v] || {}));
   if (missing.length) { toast(`Add your ${missing.map(v => RUN_VENDORS[v].name).join(" and ")} key to run this flow.`); showKeys(missing[0]); return; }
-  const anyLive = vendors.some(v => RUN_VENDORS[v].live && RUN_VENDORS[v].live(keys[v] || {})) || (steps.some(browserStep) && RUN_VENDORS.stripe.live({ pk: stripePk() }));
+  const anyLive = vendors.some(v => RUN_VENDORS[v].live && RUN_VENDORS[v].live(keys[v] || {})) || steps.some(m => browserStep(m) && SDKS[sdkOf(m)].live && SDKS[sdkOf(m)].live());
   if (anyLive && !flowRun.armed) { flowRun.armed = true; renderSide(); renderRunBar(); toast("A live key is set: click Run the flow again to send real requests."); setTimeout(() => { flowRun.armed = false; renderSide(); renderRunBar(); }, 5000); return; }
   flowRun.armed = false;
   if (state.mode === "edit") setMode("view");
@@ -3961,7 +4065,7 @@ function renderRunBar() {
   if (!el) { el = document.createElement("div"); el.id = "runbar"; el.className = "runbar"; el.setAttribute("role", "status"); $("canvas").appendChild(el); }
   if (!flowRun.on) { el.hidden = true; el.innerHTML = ""; return; }
   el.hidden = false;
-  el.innerHTML = `<span class="runbar-dot" aria-hidden="true"></span><b>Running live</b><span>${flowRun.waiting ? "Waiting for the customer to pay on the checkout screen" : `${flowRun.done} of ${flowRun.total} sent`}</span><button class="btn sm" type="button" data-a="flow-stop">Stop</button>`;
+  el.innerHTML = `<span class="runbar-dot" aria-hidden="true"></span><b>Running live</b><span>${flowRun.waiting ? esc(flowRun.waiting) : `${flowRun.done} of ${flowRun.total} sent`}</span><button class="btn sm" type="button" data-a="flow-stop">Stop</button>`;
 }
 
 /* ---------------- what the sidebar shows ---------------- */
@@ -3989,7 +4093,7 @@ function liveHTML(out, id) {
   }
   const hdrs = Object.entries(r.headers || {}), q = out.req || {}, f = out.filled || { auto: [], refs: [] };
   const followNote = out.followed && out.followed.length ? `<p class="fh">The diagram follows this result: ${out.followed.map(x => `<b>${esc(x.o.guard || x.o.label)}</b>`).join(", ")}.</p>` : "";
-  const browserNote = out.browser ? `<p class="fh">Ran in this browser with Stripe.js and your publishable key ${esc(keyMask(out.pk || ""))}. Card details went from Stripe's iframe straight to Stripe; this page never saw them.</p>` : "";
+  const browserNote = out.browser && out.note ? `<p class="fh">${esc(out.note)}</p>` : "";
   const filledNote = f.auto.length || f.refs.length ? `<p class="fh">Filled in from earlier live responses: ${[...f.auto.map(a => `${esc(a.field)} from step ${a.step}`), ...f.refs.map(x => `<code>${esc(x.ref)}</code>`)].filter((v, i, arr) => arr.indexOf(v) === i).join(", ")}.</p>` : "";
   let sentBody = "";
   if (q.body) { let pj; try { pj = JSON.parse(q.body); } catch (_) { pj = undefined; } sentBody = pj !== undefined ? `<pre class="code">${hlJSON(pj)}</pre>` : `<pre class="code">${esc(q.body.split("&").map(decodeURIComponent).join("\n&"))}</pre>`; }
@@ -4017,8 +4121,9 @@ function runPanel(m) {
     return out && out.res ? `<section class="runbox"><h3>Live response <span class="badge b-live">LIVE</span></h3><p class="fh">From sending step ${q._n}. The example below is unchanged.</p>${liveHTML(out, q.id)}</section>` : "";
   }
   const sdk = sdkOf(m);
-  if (sdk && !acct.user && !runnable(m)) return `<section class="runbox"><h3>Run on a customer screen</h3><p>Sign in, add your Stripe test keys, and this step runs on a real checkout screen with Stripe.js.</p><div class="sheet-actions"><button class="btn" type="button" data-a="signin">Sign in</button></div></section>`;
-  if (sdk && !runnable(m)) return `<section class="runbox"><h3>Run on a customer screen</h3><p>Add your Stripe publishable key (pk_test_…) and this step opens a checkout screen with Stripe's real Payment Element, in this browser.</p><div class="sheet-actions"><button class="btn" type="button" data-a="keys" data-vendor="stripe">Add publishable key</button></div></section>`;
+  const stripeSdk = sdk && SDKS[sdk].vendor === "stripe";
+  if (stripeSdk && !acct.user && !runnable(m)) return `<section class="runbox"><h3>Run on a customer screen</h3><p>Sign in, add your Stripe test keys, and this step runs on a real checkout screen with Stripe.js.</p><div class="sheet-actions"><button class="btn" type="button" data-a="signin">Sign in</button></div></section>`;
+  if (stripeSdk && !runnable(m)) return `<section class="runbox"><h3>Run on a customer screen</h3><p>Add your Stripe publishable key (pk_test_…) and this step opens a checkout screen with Stripe's real Payment Element, in this browser.</p><div class="sheet-actions"><button class="btn" type="button" data-a="keys" data-vendor="stripe">Add publishable key</button></div></section>`;
   if (!runnable(m)) return "";
   if (browserStep(m)) return browserPanel(m, sdk);
   const vendor = runVendorOf(m), V = RUN_VENDORS[vendor];
@@ -4033,7 +4138,7 @@ function runPanel(m) {
       ${flowButtonHTML()}
       <button class="btn" type="button" data-a="keys" data-vendor="${esc(vendor)}">${ready ? "API keys" : `Add ${esc(V.name)} key`}</button>
     </div>
-    <p class="fh">${ready ? `Using your ${esc(V.name)} ${esc(keyField[1].toLowerCase())} ${esc(keyMask(env[keyField[0]]))}, kept in this browser only.` : `Add your ${esc(V.name)} key to send this. It stays in this browser.`}${live ? ` <b class="warn">This is a live key: the request is real.</b>` : ""}${sdk ? ` Add a publishable key to run this on a customer screen with Stripe.js instead.` : ""}</p>
+    <p class="fh">${ready ? `Using your ${esc(V.name)} ${esc(keyField[1].toLowerCase())} ${esc(keyMask(env[keyField[0]]))}, kept in this browser only.` : `Add your ${esc(V.name)} key to send this. It stays in this browser.`}${live ? ` <b class="warn">This is a live key: the request is real.</b>` : ""}${stripeSdk ? ` Add a publishable key to run this on a customer screen with Stripe.js instead.` : ""}</p>
     ${liveHTML(out, m.id)}
   </section>`;
 }
@@ -4056,43 +4161,65 @@ document.addEventListener("input", e => {
 });
 
 /* ================= Customer screen: front-end steps run with the vendor's own JS ================= */
-// Some steps happen in the customer's browser, not between servers: Stripe.js
-// mounts the Payment Element and confirmPayment() sends the card straight to
-// Stripe (and opens the 3D Secure challenge itself). With a publishable key,
-// those steps run here for real, on a "customer screen" panel over the diagram.
-// Stripe.js loads from js.stripe.com only when that panel first opens, and the
-// publishable key never leaves this browser (nothing here touches /api/run).
+// Some steps happen in the customer's browser, not between servers. Those run
+// here for real, on a "customer screen" panel over the diagram:
+//  - Stripe: Stripe.js mounts the Payment Element and confirmPayment() sends the
+//    card straight to Stripe (and opens the 3D Secure challenge itself). Needs a
+//    publishable key; Stripe.js loads from js.stripe.com (Stripe requires it).
+//  - OpenAI Realtime: the browser talks to the model over WebRTC with the
+//    short-lived key an earlier server step got from /v1/realtime/client_secrets.
+//    No SDK: RTCPeerConnection, the microphone and one fetch of the SDP answer.
+//  - ElevenLabs Agents: the ElevenLabs browser SDK (shipped in /vendor, MIT)
+//    opens the conversation with the signed URL or token an earlier server step got.
+// None of it goes through /api/run, and no API key reaches these steps: Stripe's
+// publishable key is public by design, and the voice steps use what the server
+// step returned.
 //
 // A decision option can carry a rule (option.live, "field=value|other; …"):
-// when any live response matches it, the diagram switches to that branch, and
-// Run the flow carries on down it (see followLive and runFlow).
+// when a live response in the same flow matches it, the diagram switches to that
+// branch, and Run the flow carries on down it (see followLive and runFlow).
+//
+// Adding a vendor: an SDKS entry (which vendor, how to find what it needs from an
+// earlier live response, whether it's ready) and a runner in runBrowserStep.
 const SDKS = {
-  "stripe.elements": { vendor: "stripe", label: "Stripe.js: show the Payment Element" },
-  "stripe.confirm": { vendor: "stripe", label: "Stripe.js: confirmPayment()" }
+  "stripe.elements": { vendor: "stripe", label: "Stripe.js: show the Payment Element", kind: "checkout",
+    ready: () => /^pk_(test|live)_/.test(stripePk()), live: () => /^pk_live_/.test(stripePk()), context: m => stripeContext(m) },
+  "stripe.confirm": { vendor: "stripe", label: "Stripe.js: confirmPayment()", kind: "checkout",
+    ready: () => /^pk_(test|live)_/.test(stripePk()), live: () => /^pk_live_/.test(stripePk()), context: m => stripeContext(m) },
+  "openai.realtime": { vendor: "openai", label: "WebRTC: talk to the Realtime model", kind: "voice", ready: () => true,
+    context: m => { const b = liveBefore(m, x => typeof x.value === "string" && /^ek_/.test(x.value) || (x.client_secret && typeof x.client_secret.value === "string"));
+      return b ? { key: b.value || b.client_secret.value, model: (b.session && b.session.model) || b.model || "" } : { error: "Send the step that creates the Realtime client secret first: the call needs its short-lived key." }; } },
+  "elevenlabs.conversation": { vendor: "elevenlabs", label: "ElevenLabs SDK: start the voice conversation", kind: "voice", ready: () => true,
+    context: m => { const b = liveBefore(m, x => typeof x.signed_url === "string" || typeof x.token === "string");
+      return b ? (b.signed_url ? { signedUrl: b.signed_url } : { token: b.token }) : { error: "Send the step that gets a signed URL (or a conversation token) first: the conversation needs it." }; } }
 };
 const STRIPE_JS = "https://js.stripe.com/v3/";
-/* Which SDK step this is. Set in Edit mode; older demos are recognised by shape (the iframe URL, or a confirm sent with a publishable key). */
+const EL_JS = "/vendor/elevenlabs-client.iife.js", EL_RESAMPLER = "/vendor/libsamplerate.worklet.js";
+/* Which SDK step this is. Set in Edit mode; steps saved before that are recognised by shape. */
 function sdkOf(m) {
   if (!isMsg(m) || m.kind !== "request") return null;
   if ("sdk" in m) return SDKS[m.sdk] ? m.sdk : null;
-  if (runVendorOf(m) !== "stripe") return null;
-  const path = String(m.path || ""), auth = String((m.headers || {}).Authorization || "");
-  if (/js\.stripe\.com/.test(path)) return "stripe.elements";
-  if (/^POST$/i.test(m.method || "") && /\/payment_intents\/[^/]+\/confirm$/.test(path) && /\bpk_(test|live)_/.test(auth)) return "stripe.confirm";
+  const v = runVendorOf(m), path = String(m.path || ""), auth = String((m.headers || {}).Authorization || "");
+  if (v === "stripe" && /js\.stripe\.com/.test(path)) return "stripe.elements";
+  if (v === "stripe" && /^POST$/i.test(m.method || "") && /\/payment_intents\/[^/]+\/confirm$/.test(path) && /\bpk_(test|live)_/.test(auth)) return "stripe.confirm";
+  if (v === "openai" && /\/realtime\/calls$/.test(path) && /^POST$/i.test(m.method || "")) return "openai.realtime";
+  if (v === "elevenlabs" && /^wss:\/\/[^/]*elevenlabs\.io\/v1\/convai\/conversation/.test(path)) return "elevenlabs.conversation";
   return null;
 }
 const stripePk = () => String((loadKeys().stripe || {}).pk || "").trim();
-const browserStep = m => !!sdkOf(m) && /^pk_(test|live)_/.test(stripePk());
-/* The newest live response before this step that carries a client_secret (the PaymentIntent the backend created). */
-function liveIntentBefore(m) {
+const browserStep = m => { const s = sdkOf(m); return !!s && SDKS[s].ready(); };
+/* The newest live JSON response before this step that passes the test (skipping SDK steps' own records). */
+function liveBefore(m, test) {
   const L = FLOW.messages;
   for (let k = L.indexOf(m) - 1; k >= 0; k--) {
     const q = L[k]; if (q.kind !== "request" || sdkOf(q) === "stripe.elements") continue; // that one records a masked secret
     const b = liveJSON(q.id);
-    if (b && typeof b.client_secret === "string" && /_secret_/.test(b.client_secret)) return b;
+    if (b && typeof b === "object" && test(b)) return b;
   }
   return null;
 }
+const liveIntentBefore = m => liveBefore(m, b => typeof b.client_secret === "string" && /_secret_/.test(b.client_secret));
+function stripeContext(m) { const intent = liveIntentBefore(m); return intent ? { intent } : { error: "Send Create PaymentIntent first: the customer screen needs its client_secret." }; }
 /* Every message in the same flow (between dividers) as m, in every branch. */
 function flowMessagesAround(m) {
   const L = FLOW.messages, i = Math.max(0, L.indexOf(m));
@@ -4122,29 +4249,34 @@ function followLive(body, m) {
   return hits;
 }
 
-/* ---------------- the panel ---------------- */
-const cs = { stripe: null, pk: "", secret: "", elements: null, element: null, wait: null, paying: false, msg: "", tone: "", intent: null };
-let stripeJs = null;
-function loadStripeJs() {
-  if (window.Stripe) return Promise.resolve(window.Stripe);
-  if (stripeJs) return stripeJs;
-  stripeJs = new Promise((res, rej) => {
+/* ---------------- loading vendor scripts ---------------- */
+const scriptLoads = new Map();
+function loadScript(src, global, what) {
+  if (window[global]) return Promise.resolve(window[global]);
+  if (scriptLoads.has(src)) return scriptLoads.get(src);
+  const p = new Promise((res, rej) => {
     const s = document.createElement("script");
-    s.src = STRIPE_JS; s.async = true;
-    s.onload = () => window.Stripe ? res(window.Stripe) : rej(new Error("Stripe.js loaded but didn't start."));
-    s.onerror = () => { stripeJs = null; rej(new Error("Couldn't load Stripe.js from js.stripe.com. A blocker or the network may be stopping it.")); };
+    s.src = src; s.async = true;
+    s.onload = () => window[global] ? res(window[global]) : rej(new Error(`${what} loaded but didn't start.`));
+    s.onerror = () => { scriptLoads.delete(src); rej(new Error(`Couldn't load ${what}. A blocker or the network may be stopping it.`)); };
     document.head.appendChild(s);
   });
-  return stripeJs;
+  scriptLoads.set(src, p);
+  return p;
 }
+const loadStripeJs = () => loadScript(STRIPE_JS, "Stripe", "Stripe.js from js.stripe.com");
+
+/* ---------------- the panel ---------------- */
+const cs = { stripe: null, pk: "", secret: "", elements: null, element: null, wait: null, paying: false, msg: "", tone: "", intent: null };
+const voice = { on: false, hangup: null, done: null, lines: [], status: "", t0: 0, title: "" };
 const money = (amount, cur) => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: String(cur || "usd").toUpperCase() }).format(amount / 100); } catch (_) { return `${(amount / 100).toFixed(2)} ${String(cur || "").toUpperCase()}`; } };
 function csPanel() {
   let el = $("cscreen");
   if (el) return el;
   el = document.createElement("section"); el.id = "cscreen"; el.className = "cscreen"; el.hidden = true;
   el.setAttribute("aria-label", "Customer's screen");
-  el.innerHTML = `<div class="cs-bar"><span class="cs-dots" aria-hidden="true">●●●</span><span class="cs-url">shop.example/checkout</span><button class="xbtn" type="button" data-a="cs-close" aria-label="Close the customer screen">✕</button></div>
-    <div class="cs-body">
+  el.innerHTML = `<div class="cs-bar"><span class="cs-dots" aria-hidden="true">●●●</span><span class="cs-url" id="cs-url">shop.example/checkout</span><button class="xbtn" type="button" data-a="cs-close" aria-label="Close the customer screen">✕</button></div>
+    <div class="cs-body" id="cs-checkout">
       <div class="cs-eyebrow">Customer's screen · real Stripe.js</div>
       <div class="cs-total" id="cs-total"></div>
       <div id="cs-element"></div>
@@ -4156,8 +4288,21 @@ function csPanel() {
         <li><code>4000 0000 0000 9995</code> declined: insufficient funds (soft)</li>
         <li><code>4000 0000 0000 9987</code> declined: lost card (hard)</li>
         <li>Any future expiry, any CVC and postal code.</li></ul></details>
+    </div>
+    <div class="cs-body" id="cs-voice" hidden>
+      <div class="cs-eyebrow" id="cs-v-title">Voice agent</div>
+      <div class="cs-call"><span class="cs-orb" id="cs-orb" aria-hidden="true"></span><span id="cs-v-status" role="status">Starting…</span></div>
+      <ol class="cs-lines" id="cs-lines" aria-label="Transcript"></ol>
+      <button class="btn btn-primary danger-fill" type="button" id="cs-hangup" data-a="cs-hangup">Hang up</button>
+      <p class="fh">Allow the microphone when the browser asks. Use headphones so the agent doesn't hear itself.</p>
     </div>`;
   $("canvas").appendChild(el);
+  return el;
+}
+function csShow(kind, url) {
+  const el = csPanel(); el.hidden = false;
+  $("cs-url").textContent = url;
+  $("cs-checkout").hidden = kind !== "checkout"; $("cs-voice").hidden = kind !== "voice";
   return el;
 }
 function csPaint() {
@@ -4169,6 +4314,14 @@ function csPaint() {
   pay.disabled = !cs.wait || cs.paying;
   pay.title = cs.wait ? "" : "Pay is ready when the flow reaches Confirm payment";
   const msg = $("cs-msg"); msg.textContent = cs.msg; msg.className = "cs-msg" + (cs.tone ? " " + cs.tone : "");
+  $("cs-v-title").textContent = voice.title || "Voice agent";
+  $("cs-v-status").textContent = voice.status;
+  $("cs-orb").className = "cs-orb" + (voice.on ? " on" : "") + (/speaking/i.test(voice.status) ? " talk" : "");
+  $("cs-hangup").disabled = !voice.on;
+  $("cs-hangup").textContent = voice.on ? "Hang up" : "Call ended";
+  const ol = $("cs-lines");
+  ol.innerHTML = voice.lines.map(l => `<li class="cs-l ${esc(l.role)}"><b>${l.role === "user" ? "You" : l.role === "agent" ? "Agent" : "Error"}</b> ${esc(l.text)}</li>`).join("") || `<li class="cs-l muted">The transcript appears here as you talk.</li>`;
+  ol.scrollTop = ol.scrollHeight;
 }
 function csTeardown() {
   try { if (cs.element) cs.element.destroy(); } catch (_) { /* already gone */ }
@@ -4176,7 +4329,7 @@ function csTeardown() {
 }
 /* Show the Payment Element for this PaymentIntent (again only if it changed). */
 async function csMount(pk, intent) {
-  const el = csPanel(); el.hidden = false;
+  csShow("checkout", "shop.example/checkout");
   cs.intent = intent;
   if (cs.element && cs.secret === intent.client_secret && cs.pk === pk) { csPaint(); return false; }
   csTeardown();
@@ -4201,7 +4354,7 @@ async function csMount(pk, intent) {
 function csWaitPay() {
   return new Promise(res => {
     cs.wait = res; cs.msg = "Enter a test card and press Pay."; cs.tone = "";
-    flowRun.waiting = flowRun.on; renderRunBar(); csPaint();
+    flowRun.waiting = flowRun.on ? "Waiting for the customer to pay on the checkout screen" : false; renderRunBar(); csPaint();
   });
 }
 function csFinish(r) { const w = cs.wait; cs.wait = null; flowRun.waiting = false; renderRunBar(); csPaint(); if (w) w(r); }
@@ -4218,46 +4371,148 @@ async function csPay() {
   else { cs.msg = (r && r.error && r.error.message) || "The payment didn't go through."; cs.tone = "err"; }
   csFinish(r || { error: { type: "api_error", message: "No answer from Stripe.js." } });
 }
-function csCancel(why) { if (cs.wait) { cs.msg = why; cs.tone = ""; csFinish({ cancelled: why }); } }
+function csCancel(why) {
+  if (cs.wait) { cs.msg = why; cs.tone = ""; csFinish({ cancelled: why }); }
+  if (voice.on) voiceEnd("customer");
+}
 function csClose() { csCancel("The customer closed the checkout screen."); csTeardown(); const el = $("cscreen"); if (el) el.hidden = true; }
 function csReset() { csCancel("Started again."); csTeardown(); cs.msg = ""; cs.tone = ""; }
 
-/* The sidebar's Send box for a step that runs on the customer screen. */
+/* ---------------- voice calls ---------------- */
+function voiceLine(role, text) { const t = String(text || "").trim(); if (!t) return; voice.lines.push({ role, text: t }); csPaint(); }
+function voiceStatus(s) { voice.status = s; csPaint(); }
+/* Start a call: resolves when it ends (Hang up, Stop, closing the screen, or the other side hanging up). */
+function voiceCall(title, url) {
+  Object.assign(voice, { on: true, lines: [], status: "Asking for the microphone…", t0: Date.now(), title, hangup: null, endedBy: "" });
+  csShow("voice", url); csPaint();
+  flowRun.waiting = flowRun.on ? "On a call: hang up on the customer screen to carry on" : false; renderRunBar();
+  return new Promise(res => { voice.done = res; });
+}
+function voiceEnd(by) {
+  if (!voice.on) return;
+  voice.on = false; voice.endedBy = by;
+  try { if (voice.hangup) voice.hangup(); } catch (_) { /* already closed */ }
+  voice.status = by === "agent" ? "The agent ended the call." : by === "error" ? voice.status : "Call ended.";
+  flowRun.waiting = false; renderRunBar(); csPaint();
+  const d = voice.done; voice.done = null;
+  if (d) d();
+}
+const voiceResult = extra => ({ status: "ended", ended_by: voice.endedBy || "customer", seconds: Math.round((Date.now() - voice.t0) / 1000), transcript: voice.lines.map(l => ({ role: l.role, text: l.text })), ...extra });
+
+async function runOpenAIRealtime(ctx) {
+  const ended = voiceCall("Voice agent · OpenAI Realtime over WebRTC", "app.example · voice agent");
+  let events = 0, model = ctx.model;
+  const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const pc = new RTCPeerConnection(), audio = document.createElement("audio");
+  audio.autoplay = true;
+  voice.hangup = () => { try { pc.close(); } catch (_) {} mic.getTracks().forEach(t => t.stop()); audio.srcObject = null; };
+  if (!voice.on) { voice.hangup(); throw new Error("The call was cancelled."); }
+  pc.ontrack = e => { audio.srcObject = e.streams[0]; };
+  mic.getTracks().forEach(t => pc.addTrack(t, mic));
+  const dc = pc.createDataChannel("oai-events");
+  dc.onmessage = e => {
+    let ev; try { ev = JSON.parse(e.data); } catch (_) { return; }
+    events++;
+    const t = ev.type || "";
+    if (t === "session.created" && ev.session) model = ev.session.model || model;
+    else if (t === "input_audio_buffer.speech_started") voiceStatus("Listening…");
+    else if (t === "response.created") voiceStatus("Agent speaking…");
+    else if (t === "response.done") voiceStatus("Your turn. Say something.");
+    else if (t === "conversation.item.input_audio_transcription.completed") voiceLine("user", ev.transcript);
+    else if (t === "response.output_audio_transcript.done" || t === "response.audio_transcript.done") voiceLine("agent", ev.transcript);
+    else if (t === "error") voiceLine("error", (ev.error && ev.error.message) || "error");
+  };
+  pc.onconnectionstatechange = () => { if (["failed", "closed"].includes(pc.connectionState) && voice.on) voiceEnd("agent"); };
+  voiceStatus("Connecting to OpenAI…");
+  const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+  const r = await fetch("https://api.openai.com/v1/realtime/calls", { method: "POST", body: offer.sdp, headers: { Authorization: `Bearer ${ctx.key}`, "Content-Type": "application/sdp" } });
+  const answer = await r.text();
+  if (!r.ok) { voice.status = `OpenAI answered ${r.status}.`; voiceEnd("error"); throw new Error(`OpenAI answered ${r.status}: ${answer.slice(0, 200)}`); }
+  await pc.setRemoteDescription({ type: "answer", sdp: answer });
+  voiceStatus("Connected. Say hello.");
+  await ended;
+  return voiceResult({ model, events });
+}
+async function runElevenLabs(ctx) {
+  const ended = voiceCall("Voice agent · ElevenLabs Agents", "app.example · voice agent");
+  voiceStatus("Loading the ElevenLabs SDK…");
+  const EL = await loadScript(EL_JS, "ElevenLabsClient", "the ElevenLabs SDK");
+  if (!voice.on) throw new Error("The call was cancelled.");
+  voiceStatus("Connecting to ElevenLabs…");
+  const conv = await EL.Conversation.startSession({
+    ...(ctx.signedUrl ? { signedUrl: ctx.signedUrl, connectionType: "websocket" } : { conversationToken: ctx.token, connectionType: "webrtc" }),
+    libsampleratePath: EL_RESAMPLER,
+    onConnect: () => voiceStatus("Connected. Say hello."),
+    onDisconnect: () => { if (voice.on) voiceEnd("agent"); },
+    onMessage: x => voiceLine(x.source === "user" || x.role === "user" ? "user" : "agent", x.message),
+    onModeChange: x => voiceStatus(x && x.mode === "speaking" ? "Agent speaking…" : "Listening…"),
+    onError: e => voiceLine("error", typeof e === "string" ? e : (e && e.message) || "error")
+  });
+  voice.hangup = () => { try { conv.endSession(); } catch (_) {} };
+  if (!voice.on) voice.hangup();
+  let id = ""; try { id = conv.getId(); } catch (_) { /* older SDKs */ }
+  await ended;
+  return voiceResult({ conversation_id: id || undefined });
+}
+
+/* The sidebar's box for a step that runs on the customer screen. */
 function browserPanel(m, sdk) {
-  if (!acct.user) return `<section class="runbox"><h3>Run on a customer screen</h3><p>Sign in to run this step on a real checkout screen with Stripe.js and your own test keys.</p><div class="sheet-actions"><button class="btn" type="button" data-a="signin">Sign in</button></div></section>`;
-  const pk = stripePk(), out = runLive.get(m.id), busy = runBusy === m.id, armed = liveArmed === m.id, live = /^pk_live_/.test(pk), pay = sdk === "stripe.confirm";
-  const label = busy ? (pay ? "Waiting for Pay…" : "Opening…") : armed ? "Click again: LIVE key" : pay ? (out ? "Pay again on the customer screen" : "Pay on the customer screen") : (out ? "Open it again" : "Open the customer screen");
+  const S = SDKS[sdk], stripe = S.vendor === "stripe", V = RUN_VENDORS[S.vendor];
+  if (!acct.user) return `<section class="runbox"><h3>Run on a customer screen</h3><p>Sign in to run this step for real in this browser, with your own ${esc(V.name)} test account.</p><div class="sheet-actions"><button class="btn" type="button" data-a="signin">Sign in</button></div></section>`;
+  const pk = stripePk(), out = runLive.get(m.id), busy = runBusy === m.id, armed = liveArmed === m.id, live = !!(S.live && S.live()), pay = sdk === "stripe.confirm";
+  const label = busy ? (pay ? "Waiting for Pay…" : S.kind === "voice" ? "On the call…" : "Opening…") : armed ? "Click again: LIVE key"
+    : pay ? (out ? "Pay again on the customer screen" : "Pay on the customer screen") : S.kind === "voice" ? (out ? "Call again" : "Start the call") : (out ? "Open it again" : "Open the customer screen");
+  const how = stripe ? `${pay ? "Runs <code>stripe.confirmPayment()</code>" : "Mounts Stripe's real Payment Element"} in this browser with your publishable key ${esc(keyMask(pk))}. Card details go from Stripe's iframe straight to Stripe; Sequence Demo's server never sees them.`
+    : sdk === "openai.realtime" ? "Connects this browser straight to OpenAI over WebRTC, with the short-lived key your server step got. Your OpenAI API key never reaches the browser's call."
+    : "Opens the conversation from this browser with the ElevenLabs SDK and the signed URL your server step got. Your ElevenLabs API key never reaches the browser's call.";
   return `<section class="runbox">
     <h3>Run on the customer screen</h3>
     <div class="run-row">
       <button class="btn btn-primary${live ? " danger-fill" : ""}" type="button" data-a="send" data-id="${esc(m.id)}"${busy || flowRun.on ? " disabled" : ""}>${label}</button>
       ${flowButtonHTML()}
-      <button class="btn" type="button" data-a="keys" data-vendor="stripe">API keys</button>
+      ${stripe ? `<button class="btn" type="button" data-a="keys" data-vendor="stripe">API keys</button>` : ""}
     </div>
-    <p class="fh">${pay ? "Runs <code>stripe.confirmPayment()</code>" : "Mounts Stripe's real Payment Element"} in this browser with your publishable key ${esc(keyMask(pk))}. Card details go from Stripe's iframe straight to Stripe; Sequence Demo's server never sees them.${live ? ` <b class="warn">This is a live key: a payment would be real.</b>` : ""}</p>
+    <p class="fh">${how}${live ? ` <b class="warn">This is a live key: a payment would be real.</b>` : ""}</p>
     ${liveHTML(out, m.id)}
   </section>`;
 }
+
 /* One SDK step, run here. Returns a live result shaped like the relay's, so the sidebar and diagram show it the same way. */
-async function runBrowserStep(m, intent) {
-  const sdk = sdkOf(m), pk = stripePk(), t0 = Date.now();
+async function runBrowserStep(m, ctx) {
+  const sdk = sdkOf(m), t0 = Date.now();
   const res = (status, statusText, body) => { const text = JSON.stringify(body); return { status, statusText, ms: Date.now() - t0, bytes: text.length, headers: {}, bodyType: "text", contentType: "application/json", body: text }; };
   const secretShown = s => String(s).replace(/(_secret_).+$/, "$1••••");
   let out;
   try {
-    await csMount(pk, intent);
-    if (sdk === "stripe.elements") {
-      out = { res: res(200, "Mounted", { mounted: "payment", payment_intent: intent.id, client_secret: secretShown(intent.client_secret), frame_origin: "https://js.stripe.com" }),
-        req: { method: "Stripe.js", url: `stripe.elements({ clientSecret }).create("payment").mount("#payment-element")` } };
-    } else {
-      const r = await csWaitPay();
-      if (r.cancelled) out = { error: r.cancelled, cancelled: true };
-      else if (r.error) out = { res: res(r.error.type === "card_error" || /authentication/.test(r.error.code || "") ? 402 : 400, r.error.code || r.error.type || "Error", { error: r.error }) };
-      else out = { res: res(200, "OK", r.paymentIntent) };
-      out.req = { method: "Stripe.js", url: `stripe.confirmPayment({ elements, redirect: "if_required" })` };
+    if (sdk === "stripe.elements" || sdk === "stripe.confirm") {
+      const pk = stripePk(), intent = ctx.intent;
+      await csMount(pk, intent);
+      const note = `Ran in this browser with Stripe.js and your publishable key ${keyMask(pk)}. Card details went from Stripe's iframe straight to Stripe; this page never saw them.`;
+      if (sdk === "stripe.elements") {
+        out = { res: res(200, "Mounted", { mounted: "payment", payment_intent: intent.id, client_secret: secretShown(intent.client_secret), frame_origin: "https://js.stripe.com" }),
+          req: { method: "Stripe.js", url: `stripe.elements({ clientSecret }).create("payment").mount("#payment-element")` } };
+      } else {
+        const r = await csWaitPay();
+        if (r.cancelled) out = { error: r.cancelled, cancelled: true };
+        else if (r.error) out = { res: res(r.error.type === "card_error" || /authentication/.test(r.error.code || "") ? 402 : 400, r.error.code || r.error.type || "Error", { error: r.error }) };
+        else out = { res: res(200, "OK", r.paymentIntent) };
+        out.req = { method: "Stripe.js", url: `stripe.confirmPayment({ elements, redirect: "if_required" })` };
+      }
+      out.note = note;
+    } else if (sdk === "openai.realtime") {
+      const body = await runOpenAIRealtime(ctx);
+      out = { res: res(200, "Call ended", body), req: { method: "WebRTC", url: "POST https://api.openai.com/v1/realtime/calls (SDP offer, short-lived key)" },
+        note: "Ran in this browser: microphone and speaker over WebRTC, straight to OpenAI with the short-lived key from the earlier step." };
+    } else if (sdk === "elevenlabs.conversation") {
+      const body = await runElevenLabs(ctx);
+      out = { res: res(200, "Call ended", body), req: { method: "SDK", url: `Conversation.startSession({ ${ctx.signedUrl ? "signedUrl" : "conversationToken"} })` },
+        note: "Ran in this browser with the ElevenLabs SDK, using the signed URL from the earlier step." };
     }
-  } catch (err) { out = { error: (err && err.message) || String(err) }; }
-  out.browser = true; out.pk = pk;
+  } catch (err) {
+    if (voice.on) voiceEnd("error");
+    out = { error: (err && err.message) || String(err) };
+  }
+  out.browser = true;
   return out;
 }
 

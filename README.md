@@ -27,7 +27,10 @@ Interactive sequence diagrams for presales demos.
   for real in your browser: Stripe's Payment Element appears on a checkout
   panel, you pay with a test card, Stripe.js runs the real 3D Secure challenge,
   and the diagram switches to the branch that actually happened (authenticated
-  or failed, approved, soft or hard decline).
+  or failed, approved, soft or hard decline). Voice agents work the same way:
+  the **OpenAI Realtime** and **ElevenLabs** templates (New demo → Start from)
+  get a short-lived credential on the server, then open a real call from your
+  browser, with a live transcript on the customer screen.
 - **Accounts and sharing (optional):** sign in with an emailed link or a
   passkey to save demos to your account. Share a demo by link (view only),
   publish it to the public gallery, or invite someone by email to view or edit

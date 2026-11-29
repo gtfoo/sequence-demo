@@ -67,20 +67,29 @@ card payment with 3D Secure, an issuer decision and a refund.
   runnable steps of the current flow (dividers split flows) in order, skips
   the rest, and stops at the first error. The live panel's "Request sent" shows
   what went, with keys masked (`maskHeaders`).
-  **The customer screen** (front-end steps, Stripe first): a step with
-  `sdk: "stripe.elements"` or `"stripe.confirm"` (Edit mode: "Customer
-  screen") runs **in the browser** with real Stripe.js once the user adds a
-  publishable key. It mounts the Payment Element with the client_secret from
-  the newest live response before it, and waits for the customer to press Pay,
-  then runs `confirmPayment({ redirect: "if_required" })`, where Stripe.js
-  opens the real 3DS challenge itself. Nothing in it touches `/api/run`.
+  **The customer screen** (front-end steps): a step with an `sdk` (Edit mode:
+  "Customer screen"; `SDKS` lists them) runs **in the browser**, on a panel over
+  the diagram, using what an earlier live server step returned. Nothing in it
+  touches `/api/run`, and no secret API key reaches it.
+  - `stripe.elements` / `stripe.confirm`: real Stripe.js once the user adds a
+    publishable key. Mounts the Payment Element with the newest live
+    client_secret, waits for Pay, then `confirmPayment({ redirect:
+    "if_required" })`; Stripe.js opens the real 3DS challenge itself.
+  - `openai.realtime`: a WebRTC call to `/v1/realtime/calls` with the `ek_`
+    key from a live `/v1/realtime/client_secrets` step. No SDK.
+  - `elevenlabs.conversation`: the ElevenLabs browser SDK with the
+    `signed_url` (or `token`) from a live get-signed-url step.
+  Voice steps end on Hang up and record the transcript as the step's result.
+  Live results are cleared when another demo opens (`setDemo`): step ids
+  repeat across demos. **New demo** offers templates (`TEMPLATES`): blank,
+  the Stripe payment, and an OpenAI and an ElevenLabs voice agent.
   **Decision options can follow live results** (`option.live`,
   `field=value|other; …`, checked by `followLive` against every live JSON
   response, only for decisions in that step's own flow). Run the flow re-reads
   its steps after each one, so it continues down the branch that really
   happened, and a failure that a rule matched (a decline, a failed 3DS) doesn't
   stop it. Another vendor's front-end SDK means an `SDKS` entry, its loader and
-  a mount/confirm adapter like `runBrowserStep`.
+  a runner in `runBrowserStep`.
   `RUN_TEST_HOST` lets tests reach one local fake vendor; never set it on the box.
   **The private-address check is a soft second line** (droplet agent,
   2026-11-29): `checkTarget` resolves the name, then `fetch` resolves it again,
@@ -95,8 +104,13 @@ card payment with 3D Secure, an issuer decision and a refund.
   and the comment buttons hide themselves. Never assume it exists.
 - Nothing loads from a CDN except Google Fonts (Geist), with system fallbacks,
   and **Stripe.js from js.stripe.com** (Stripe requires that origin), injected
-  only when a customer screen first opens. Tests define a fake `window.Stripe`,
-  so `loadStripeJs()` never fetches.
+  only when a customer screen first opens. The ElevenLabs SDK
+  (`@elevenlabs/client`, MIT, 1.1 MB) and its resampler worklet are **served
+  from `/vendor`**, copied by `scripts/build.sh` from exact-pinned dev
+  dependencies, and loaded only when an ElevenLabs call starts; the resampler
+  path is passed so the SDK never falls back to jsdelivr. Tests define fake
+  `window.Stripe`, `RTCPeerConnection` and `ElevenLabsClient`, so nothing
+  fetches a vendor.
 
 ## API catalogs (the endpoint picker)
 
@@ -142,12 +156,12 @@ card payment with 3D Secure, an issuer decision and a refund.
 ## Tests
 
 `npm test` builds, then runs four suites: `tests/editor.test.js` (the page in
-jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings; 137 checks),
+jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates; 141 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
 the real magic link; 39), `tests/run.test.mjs` (the relay against a local fake
 vendor; 23) and `tests/client.test.mjs` (the real page against a
 real server, as several people: sign-in, home, autosave, conflicts, sharing,
-gallery, Send, Run the flow, the customer screen with a fake Stripe.js; 102). The server suites take an OS-assigned free port each run. Run it before calling anything
+gallery, Send, Run the flow, the customer screen with fake Stripe.js, WebRTC and ElevenLabs SDK, templates; 117). The server suites take an OS-assigned free port each run. Run it before calling anything
 done, and against `out/index.html` after a build change
 (`node tests/editor.test.js out/index.html`). Change a check only when the
 example or the behaviour deliberately changed, and say so in the commit.

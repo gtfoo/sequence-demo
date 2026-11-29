@@ -392,6 +392,54 @@ try {
   click(p, del);
   ok(await until(async () => (await alex.pf(`${B}/api/demos/${id}`)).status === 404), "the second click deletes it");
   p.E("closeModal(true)");
+  // templates, and voice agents on the customer screen (fake WebRTC and a fake ElevenLabs SDK: no test calls a vendor)
+  click(p, btn(p, /\+ New demo/));
+  ok(await until(() => /Start from/.test(modalText(p)) && p.d.querySelectorAll("[data-a=new-from]").length === 4), "New demo offers a blank demo or a template");
+  click(p, p.d.querySelector('[data-a=new-from][data-t=openai]'));
+  ok(await until(() => p.E("acct.demo && acct.demo.title") === "Voice agent with OpenAI Realtime" && !p.E("home.on")), "a template becomes a new demo in your account");
+  ok(p.E("sdkOf(byId.q3)") === "openai.realtime" && p.E("browserStep(byId.q3)") && p.E("runnable(byId.q2)"), "its server step goes through the API and its call runs in the browser");
+  p.E(`(() => { window.__rt = { sdp: null, auth: null, closed: false, dc: null };
+    const realFetch = window.fetch;
+    window.fetch = (u, o) => { if (String(u) === "https://api.openai.com/v1/realtime/calls") { __rt.sdp = o.body; __rt.auth = o.headers.Authorization; return Promise.resolve({ ok: true, status: 201, text: async () => "v=0 answer" }); } return realFetch(u, o); };
+    navigator.mediaDevices = { getUserMedia: async () => ({ getTracks: () => [{ kind: "audio", stop() { __rt.micStopped = true; } }] }) };
+    window.RTCPeerConnection = class { constructor() { this.connectionState = "new"; } addTrack() {} createDataChannel(n) { __rt.dc = { name: n }; return __rt.dc; }
+      async createOffer() { return { type: "offer", sdp: "v=0 offer" }; } async setLocalDescription() {} async setRemoteDescription(a) { __rt.answer = a.sdp; } close() { __rt.closed = true; } };
+    runLive.set("q2", { res: { status: 200, statusText: "OK", ms: 1, bytes: 9, headers: {}, bodyType: "text", contentType: "application/json",
+      body: JSON.stringify({ value: "ek_live_test_1", expires_at: 1, session: { type: "realtime", model: "gpt-realtime" } }) }, at: Date.now(), req: {}, filled: { auto: [], refs: [] } });
+    state.sel = "q3"; render(); })()`);
+  click(p, btn(p, /^Start the call$/));
+  ok(await until(() => p.E("__rt.answer") === "v=0 answer" && /Connected/.test(p.d.getElementById("cs-v-status").textContent)), "Start the call opens a WebRTC call from the browser");
+  ok(p.E("__rt.auth") === "Bearer ek_live_test_1" && p.E("__rt.sdp") === "v=0 offer" && p.E("__rt.dc.name") === "oai-events", "with the short-lived key from the server step, the SDP offer and the events channel");
+  p.E(`(() => { const send = ev => __rt.dc.onmessage({ data: JSON.stringify(ev) });
+    send({ type: "conversation.item.input_audio_transcription.completed", transcript: "Hi, my internet keeps dropping." });
+    send({ type: "response.output_audio_transcript.done", transcript: "Let's restart your router." }); })()`);
+  ok(/You Hi, my internet keeps dropping\..*Agent Let's restart your router\./.test(p.d.getElementById("cs-lines").textContent.replace(/\s+/g, " ")), "the customer screen shows the live transcript");
+  click(p, p.d.getElementById("cs-hangup"));
+  ok(await until(() => p.E("runLive.get('q3') && runLive.get('q3').res && runLive.get('q3').res.status") === 200), "Hang up ends the call and records it as the step's result");
+  { const body = JSON.parse(p.E("runLive.get('q3').res.body"));
+    ok(body.status === "ended" && body.transcript.length === 2 && body.transcript[1].role === "agent" && body.model === "gpt-realtime" && p.E("__rt.closed") && p.E("__rt.micStopped"), "with the transcript, and the connection and microphone closed"); }
+  click(p, p.d.querySelector("[data-a=home]"));
+  await until(() => p.E("home.on"));
+  click(p, btn(p, /\+ New demo/));
+  await until(() => p.d.querySelector('[data-a=new-from][data-t=elevenlabs]'));
+  click(p, p.d.querySelector('[data-a=new-from][data-t=elevenlabs]'));
+  ok(await until(() => p.E("acct.demo && acct.demo.title") === "Voice agent with ElevenLabs"), "the ElevenLabs template opens too");
+  p.E(`(() => { window.__el = { opts: null, ended: false };
+    window.ElevenLabsClient = { Conversation: { startSession: async o => { __el.opts = o; setTimeout(() => { o.onConnect(); o.onMessage({ source: "ai", role: "agent", message: "Hi! How can I help?" }); }, 5);
+      return { endSession: async () => { __el.ended = true; }, getId: () => "conv_test_1" }; } } };
+    runLive.set("q2", { res: { status: 200, statusText: "OK", ms: 1, bytes: 9, headers: {}, bodyType: "text", contentType: "application/json",
+      body: JSON.stringify({ signed_url: "wss://api.elevenlabs.io/v1/convai/conversation?agent_id=a1&conversation_signature=s1" }) }, at: Date.now(), req: {}, filled: { auto: [], refs: [] } });
+    const k = loadKeys(); k.elevenlabs = { key: "sk_fake_el" }; saveKeys(k);
+    state.sel = "q3"; render(); })()`);
+  ok(p.E("buildRun(byId.q2).error") && /Fill in \{agent_id\}/.test(p.E("buildRun(byId.q2).error") || ""), "the signed-URL step asks for your agent's id before it can be sent");
+  ok(btn(p, /^Start the call$/) && !p.E("runLive.has('q3')"), "live results from the other demo don't carry over");
+  click(p, btn(p, /^Start the call$/));
+  ok(await until(() => /Hi! How can I help\?/.test(p.d.getElementById("cs-lines").textContent)), "Start the call runs the ElevenLabs SDK and shows the agent's words");
+  ok(p.E("__el.opts.signedUrl") === "wss://api.elevenlabs.io/v1/convai/conversation?agent_id=a1&conversation_signature=s1" && p.E("__el.opts.libsampleratePath") === "/vendor/libsamplerate.worklet.js", "with the signed URL from the server step, and the resampler served from this site, not a CDN");
+  click(p, p.d.getElementById("cs-hangup"));
+  ok(await until(() => p.E("runLive.get('q3') && runLive.get('q3').res && JSON.parse(runLive.get('q3').res.body).conversation_id") === "conv_test_1" && p.E("__el.ended")), "Hang up ends the conversation and records its id");
+  p.E("csClose()");
+  ok((await fetch(`${B}/vendor/elevenlabs-client.iife.js`, { method: "HEAD" })).status === 200 && (await fetch(`${B}/vendor/libsamplerate.worklet.js`, { method: "HEAD" })).status === 200, "the ElevenLabs SDK and resampler are served from this site");
   click(p, p.d.querySelector("[data-a=account]"));
   await until(() => btn(p, /^Sign out$/));
   ok(btn(p, /Add a passkey/) && /Passkeys/.test(modalText(p)), "the account dialog offers passkeys");

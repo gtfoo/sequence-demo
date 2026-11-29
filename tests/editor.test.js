@@ -383,6 +383,14 @@ async function catalogTests() {
   ok(E("followLive({ error: { code: 'card_declined', decline_code: 'lost_card' } }, byId.c1).map(h => h.o.id).join()") === "authenticated,hard" && E("state.choice.auth") === "hard", "a live decline picks the matching branches");
   ok(E("followLive({ status: 'requires_action' }, byId.c1).length") === 0, "a result no rule matches leaves the diagram alone");
 
+  // templates and the other vendors' customer-screen steps
+  ok(E("TEMPLATES.every(t => { const f = normalizeFlow(t.data()); return f.participants.length >= 2 && f.messages.every(m => !m.pair || f.messages.some(x => x.id === m.pair)); })"), "every New demo template is a valid flow");
+  ok(E("(() => { const f = normalizeFlow(voiceTemplate('openai')); const q = f.messages.find(m => m.id === 'q3'); return q.sdk; })()") === "openai.realtime"
+    && E("(() => { const f = normalizeFlow(voiceTemplate('elevenlabs')); return f.messages.find(m => m.id === 'q3').sdk; })()") === "elevenlabs.conversation", "the voice templates mark their call step to run in the browser");
+  E("FLOW = normalizeFlow(voiceTemplate('openai')); commit(); render()");
+  ok(E("(() => { const m = byId.q3; delete m.sdk; return sdkOf(m); })()") === "openai.realtime", "an older OpenAI POST /v1/realtime/calls step is recognised without the setting");
+  ok(/short-lived key/.test(E("SDKS['openai.realtime'].context(byId.q3).error")), "a call without its client secret says which step to send first");
+
   // start a new section at a step
   E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; commit(); render()");
   { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y"));

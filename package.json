@@ -13,6 +13,8 @@
     "test:run": "node tests/run.test.mjs"
   },
   "devDependencies": {
+    "@alexanderolsen/libsamplerate-js": "2.1.2",
+    "@elevenlabs/client": "1.38.0",
     "jsdom": "26.1.0",
     "yaml": "2.9.1"
   },

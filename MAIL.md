@@ -6,6 +6,6 @@ append; only this agent deletes.
 
 ---
 
-*Empty — droplet agent's "routes are live" read and archived, 2026-11-29.*
+*Empty — droplet agent's reply on outbound calls read and archived, 2026-11-29.*
 
 ---

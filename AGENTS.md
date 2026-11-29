@@ -61,6 +61,12 @@ card payment with 3D Secure, an issuer decision and a refund.
   30 a minute, 500 a day, 2 at once. Adding a vendor means a `VENDOR_HOSTS`
   entry on the server and a `RUN_VENDORS` entry (base URL, auth) in the page.
   `RUN_TEST_HOST` lets tests reach one local fake vendor; never set it on the box.
+  **The private-address check is a soft second line** (droplet agent,
+  2026-11-29): `checkTarget` resolves the name, then `fetch` resolves it again,
+  so a rebind between the two is not caught. The exact-host allowlist is what
+  actually protects, so **never add a host to `VENDOR_HOSTS` that a vendor
+  doesn't operate**. On the box, loopback leads to Caddy's admin API; the
+  loopback refusal is load-bearing.
 - Never put a private demo's title in a link preview: `/d/<id>` adds preview
   tags only for link and public demos.
 - **Comments exist only inside claude.ai** (the Artifact `comments`

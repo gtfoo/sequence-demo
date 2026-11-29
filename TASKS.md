@@ -11,9 +11,11 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
       from: owner, "build something like a Postman", 2026-11-29
 - [ ] **Customer screen for more vendors.** Shipped 2026-11-29: Stripe (Payment
       Element + confirmPayment), OpenAI Realtime (WebRTC), ElevenLabs Agents
-      (SDK). Next: CyberSource Microform, which needs HTTP-signature signing
-      first (capture context from POST /microform/v2/sessions, then
-      createToken, then POST /pts/v2/payments with the transient token); Twilio
+      (SDK). Next: CyberSource Unified Checkout (owner's choice over
+      Microform, 2026-11-30), which needs HTTP-signature signing first
+      (capture context from POST /up/v1/capture-contexts, then Accept() /
+      unifiedPayments().show() for the transient token, then POST
+      /pts/v2/payments with it); Twilio
       Voice JS, whose Access Token is a JWT the server signs with an API key
       secret plus a TwiML App, not a REST call (could be signed in the browser
       with WebCrypto).

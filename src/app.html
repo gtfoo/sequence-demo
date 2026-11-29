@@ -164,7 +164,9 @@ button { font: inherit; color: inherit; }
 .lane-hit:hover { fill: color-mix(in srgb, var(--pc) 14%, transparent); }
 .sec-line { stroke: var(--line); stroke-width: 1; }
 .fold-t, .fold-row, .fold-flow { cursor: pointer; }
-.fold-t path, .fold-chev { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fold-t path, .fold-chev { fill: none; stroke: var(--fg-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fold-btn { fill: var(--panel); stroke: var(--line-2); }
+.fold-t:hover .fold-btn, .fold-t:focus-visible .fold-btn { stroke: var(--muted); fill: var(--sel); }
 .fold-t:hover path, .fold-flow:hover .fold-chev { stroke: var(--fg); }
 .fold-bg { fill: var(--panel); stroke: var(--line-2); stroke-dasharray: 3 3; }
 .fold-row:hover .fold-bg { stroke: var(--muted); }
@@ -1388,10 +1390,12 @@ function renderCanvas() {
     const x0 = d ? fx0(d - 1) + 1 : 0, x1 = d ? fx1(d - 1) - 1 : W, lx = d ? fx0(d - 1) + 10 : SX - 10;
     s.lx = lx; s.ly = ly;
     b += `<line class="sec-line" x1="${x0}" y1="${ly - 4}" x2="${x1}" y2="${ly - 4}"/>`;
-    const tx = s.key ? lx + 16 : lx;
+    const tx = s.key ? lx + 26 : lx;
     b += `<rect class="sec-bg" x="${lx - 4}" y="${ly - 14}" width="${s.label.length * 7.6 + 14 + (tx - lx)}" height="20"/>`;
     if (s.key) b += `<g class="fold-t" data-act="fold" data-k="${esc(s.key)}" role="button" tabindex="0" aria-expanded="${!s.folded}" aria-label="${s.folded ? "Expand" : "Collapse"} section ${esc(s.label)}">
-      <rect x="${lx - 4}" y="${ly - 14}" width="18" height="20" fill="transparent"/><path d="${s.folded ? `M${lx + 3} ${ly - 9} l4 4 l-4 4` : `M${lx + 1} ${ly - 7} l4 4 l4 -4`}"/></g>`;
+      <title>${s.folded ? "Expand" : "Collapse"} this section</title>
+      <rect class="fold-btn" x="${lx - 3}" y="${ly - 15}" width="20" height="20" rx="5"/>
+      <path d="${s.folded ? `M${lx + 4} ${ly - 10} l5 5 l-5 5` : `M${lx + 2} ${ly - 7} l5 5 l5 -5`}"/></g>`;
     b += `<text class="sec-label${edit ? " ed" : ""}" x="${tx}" y="${ly}"${ed("section:" + s.first)}>${esc(s.label)}</text>`;
   });
 
@@ -3689,40 +3693,73 @@ function alpacaTemplate() {
     { id: "open", label: "Not yet", guard: "status accepted", tone: "neutral", live: "status=accepted|new|pending_new|accepted_for_bidding", desc: "The market is closed, so the order waits for the open." }] }]);
 }
 
-/* CyberSource: Microform card capture and a payment with the transient token. Send needs request signing (not built yet). */
+/* CyberSource Unified Checkout: the checkout page asks your server for a capture context, Unified Checkout renders
+   CyberSource's payment UI inside the page, the customer pays in it, and your server authorizes with the transient
+   token. Send needs request signing (not built yet), so this one is illustrative. */
 function cybersourceTemplate() {
   const H = { "v-c-merchant-id": "your_merchant_id", "Date": "Sat, 28 Nov 2026 10:00:00 GMT", "Host": "apitest.cybersource.com", "Digest": "SHA-256=…", "Signature": "keyid=\"…\", algorithm=\"HmacSHA256\", headers=\"host date request-target digest v-c-merchant-id\", signature=\"…\"", "Content-Type": "application/json" };
+  const CC = "eyJraWQiOiJqNCIsImFsZyI6IlJTMjU2In0.eyJmbHgiOnsicGF0aCI6Ii9mbGV4L3YyL3Rva2VucyJ9LCJjdHgiOlt7ImRhdGEiOnsiY2xpZW50TGlicmFyeSI6Ii4uLiJ9fV19…";
+  const TT = "eyJraWQiOiIwOEVkNHBNY3hZIiwiYWxnIjoiUlMyNTYifQ.eyJpc3MiOiJGbGV4LzA4IiwianRpIjoiMUU0Nj…";
   const OK = { d: "auth", o: "ok" }, NO = { d: "auth", o: "no" };
-  return tplFlow("Card payment with CyberSource Microform", "The merchant server asks CyberSource for a capture context, the checkout page shows Microform's hosted card fields, the browser gets a transient token, and the server pays with it.",
-    tplParticipants("cybersource", "CyberSource", "Payments + Microform"), [
-    { id: "s1", section: "Capture context", kind: "request", from: "backend", to: "cybersource", title: "Create a capture context", method: "POST", path: "/microform/v2/sessions", pair: "s1r", headers: H,
-      body: { clientVersion: "v2", targetOrigins: ["https://shop.example"], allowedCardNetworks: ["VISA", "MASTERCARD", "AMEX"], allowedPaymentTypes: ["CARD"] },
-      note: "Every CyberSource REST call is signed (HTTP Signature over the headers and a body digest). Sequence Demo can't send these yet: signing is on its task list." },
-    { id: "s1r", section: "Capture context", kind: "response", from: "cybersource", to: "backend", title: "Capture context", status: "201 Created", path: "JWT", pair: "s1", format: "fields",
-      body: [["Body", "eyJraWQiOiJ6dSIsImFsZyI6IlJTMjU2In0… (a signed JWT)"], ["Inside", "the Microform script URL and its integrity hash, allowed origins and networks"]] },
-    { id: "s2", section: "Card entry", kind: "request", from: "frontend", to: "cybersource", title: "Load Microform", method: "GET", path: "https://testflex.cybersource.com/microform/bundle/v2/flex-microform.min.js", ep: "GET Microform script", pair: "s2r", format: "none",
-      code: `const flex = new Flex(captureContext);
-const microform = flex.microform({ styles });
-microform.createField("number").load("#card-number");
-microform.createField("securityCode").load("#cvv");`,
-      note: "The script URL comes from inside the capture context. The card number and CVV fields are CyberSource iframes, so the merchant's page never sees them." },
-    { id: "s2r", section: "Card entry", kind: "response", from: "cybersource", to: "frontend", title: "Hosted card fields", status: "200 OK", path: "iframes", pair: "s2", format: "fields", body: [["Fields", "Card number, security code (iframes)"]] },
-    { id: "u1", section: "Card entry", kind: "async", ui: true, from: "customer", to: "frontend", title: "Enter card and press Pay", method: "User action", path: "types into the hosted fields", ep: "types card · Pay", format: "fields", body: [["Card", "4111 1111 1111 1111"], ["Expiry", "12 / 2031"]] },
-    { id: "s3", section: "Card entry", kind: "request", from: "frontend", to: "cybersource", title: "Create a transient token", method: "JS", path: "microform.createToken({ expirationMonth, expirationYear })", ep: "createToken()", pair: "s3r", format: "fields", illustrative: true,
-      body: [["expirationMonth", "12"], ["expirationYear", "2031"]] },
-    { id: "s3r", section: "Card entry", kind: "response", from: "cybersource", to: "frontend", title: "Transient token", status: "token", path: "JWT, valid 15 minutes", pair: "s3", format: "fields", body: [["Token", "eyJraWQiOiIwOEVk… (stands in for the card)"]] },
-    { id: "q1", section: "Pay", kind: "request", from: "frontend", to: "backend", title: "Pay with the token", method: "POST", path: "/api/pay", pair: "q1r", headers: { "Content-Type": "application/json" }, body: { order_id: "ord_8812", transient_token: "eyJraWQiOiIwOEVk…" } },
-    { id: "s4", section: "Pay", kind: "request", from: "backend", to: "cybersource", title: "Authorize and capture", method: "POST", path: "/pts/v2/payments", pair: "s4r", headers: H,
-      body: { clientReferenceInformation: { code: "ord_8812" }, processingInformation: { capture: true },
-        orderInformation: { amountDetails: { totalAmount: "49.99", currency: "USD" }, billTo: { firstName: "Jamie", lastName: "Lee", address1: "1 Market St", locality: "San Francisco", administrativeArea: "CA", postalCode: "94105", country: "US", email: "jamie@example.com" } },
-        tokenInformation: { transientTokenJwt: "eyJraWQiOiIwOEVk…" } },
-      note: "capture: true authorizes and captures in one call. Leave it out to authorize now and capture at shipping." },
-    { id: "s4r", section: "Pay", kind: "response", from: "cybersource", to: "backend", title: "Payment result", status: "201 Created", path: "status AUTHORIZED", pair: "s4",
+  const ps = tplParticipants("cybersource", "CyberSource", "Unified Checkout + Payments");
+  ps.find(p => p.id === "frontend").name = "Checkout page";
+  ps.find(p => p.id === "frontend").checklist = ["Asks your server for a capture context", "Loads the Unified Checkout library the capture context names", "Hosts CyberSource's payment UI; never sees card data", "Hands the transient token to your server"];
+  ps.find(p => p.id === "backend").checklist = ["Signs every CyberSource request", "Creates a capture context per checkout, for this page's origin and amount", "Authorizes with the transient token"];
+  return tplFlow("Card payment with CyberSource Unified Checkout", "The checkout page asks your server for a capture context, Unified Checkout shows CyberSource's payment options inside the page (card, Google Pay, Apple Pay, Click to Pay), and your server authorizes with the transient token the customer's payment produced.",
+    ps, [
+    { id: "u1", section: "Start checkout", kind: "async", ui: true, from: "customer", to: "frontend", title: "Go to checkout", method: "User action", path: "opens the checkout page", ep: "opens checkout", format: "fields", body: [["Cart", "1 × Black tee (M), 1 × Olive cap"], ["Total", "$49.99 USD"]] },
+    { id: "q1", section: "Start checkout", kind: "request", from: "frontend", to: "backend", title: "Ask for a capture context", method: "POST", path: "/api/checkout/session", pair: "q1r", headers: { "Content-Type": "application/json" }, body: { cart_id: "cart_7Hq2" },
+      note: "The checkout page asks your own server. Your server decides the amount and the allowed payment types, so the browser can't change them." },
+    { id: "s1", section: "Start checkout", kind: "request", from: "backend", to: "cybersource", title: "Create a capture context", method: "POST", path: "/up/v1/capture-contexts", pair: "s1r", headers: H,
+      body: { targetOrigins: ["https://shop.example"], allowedCardNetworks: ["VISA", "MASTERCARD", "AMEX"], allowedPaymentTypes: ["PANENTRY", "GOOGLEPAY", "APPLEPAY", "CLICKTOPAY"], country: "US", locale: "en_US",
+        captureMandate: { billingType: "FULL", requestEmail: true, requestPhone: false, requestShipping: true, shipToCountries: ["US"], showAcceptedNetworkIcons: true },
+        orderInformation: { amountDetails: { totalAmount: "49.99", currency: "USD" } } },
+      code: `// server side, signed with your REST key
+const captureContext = await unifiedCheckout.generateCaptureContext({
+  targetOrigins: ["https://shop.example"],
+  allowedPaymentTypes: ["PANENTRY", "GOOGLEPAY", "APPLEPAY", "CLICKTOPAY"],
+  orderInformation: { amountDetails: { totalAmount: order.total, currency: "USD" } },
+  // plus clientVersion: the Unified Checkout version you integrate against
+});`,
+      note: "Server to server and signed (HTTP Signature over the headers and a body digest). targetOrigins must be the checkout page's origin. Sequence Demo can't send CyberSource requests yet: signing is on its task list." },
+    { id: "s1r", section: "Start checkout", kind: "response", from: "cybersource", to: "backend", title: "Capture context", status: "201 Created", path: "JWT", pair: "s1", format: "fields",
+      body: [["Body", CC], ["Inside", "the Unified Checkout library URL and its integrity hash, the allowed origins, payment types and networks, the amount"], ["Valid for", "15 minutes"]],
+      note: "A signed JWT. It isn't secret: it only lets this page, for this amount, open Unified Checkout." },
+    { id: "q1r", section: "Start checkout", kind: "response", from: "backend", to: "frontend", title: "Return the capture context", status: "200 OK", path: "capture context", pair: "q1", body: { captureContext: CC } },
+    { id: "s2", section: "Payment UI", kind: "request", from: "frontend", to: "cybersource", title: "Load Unified Checkout", method: "GET", path: "https://apitest.cybersource.com/up/v1/assets/…/SecureAcceptance.js", ep: "GET library (from the capture context)", pair: "s2r", format: "none",
+      code: `// load the script from clientLibrary in the capture context, with its integrity hash, then:
+const accept = await Accept(captureContext);
+const up = await accept.unifiedPayments();
+const transientToken = await up.show({
+  containers: { paymentSelection: "#buttonPaymentListContainer" },
+});`,
+      note: "Client side. Take the library's URL and integrity hash from the capture context rather than hard-coding them." },
+    { id: "s2r", section: "Payment UI", kind: "response", from: "cybersource", to: "frontend", title: "Payment options shown", status: "200 OK", path: "CyberSource iframes in the page", pair: "s2", format: "fields",
+      body: [["Buttons", "Pay with card, Google Pay, Apple Pay, Click to Pay"], ["Rendered as", "CyberSource iframes inside the checkout page"], ["Readable by the page", "No (cross-origin)"]],
+      note: "It looks like part of the merchant's page, but it's CyberSource's UI, so card data stays out of the merchant's PCI scope (SAQ A)." },
+    { id: "u2", section: "Payment UI", kind: "async", ui: true, from: "customer", to: "cybersource", title: "Choose card, enter details, press Pay", method: "User action", path: "types into Unified Checkout (inside the checkout page)", ep: "types card · presses Pay", format: "fields",
+      body: [["Payment type", "Card"], ["Card", "4111 1111 1111 1111"], ["Expiry", "12 / 2031"], ["Billing and shipping", "collected by Unified Checkout (captureMandate)"]],
+      note: "Drawn straight to CyberSource on purpose: what the customer types goes into CyberSource's iframe, not to the merchant's page, even though they see it on the merchant's site." },
+    { id: "s3", section: "Payment UI", kind: "async", from: "cybersource", to: "frontend", title: "Transient token", method: "JS", path: "up.show() resolves", ep: "show() resolves · transient token", format: "fields",
+      body: [["Transient token", TT], ["Stands in for", "the card and the details collected, for 15 minutes"]],
+      note: "The page only ever holds this token, never the card number." },
+    { id: "q2", section: "Pay", kind: "request", from: "frontend", to: "backend", title: "Pay with the token", method: "POST", path: "/api/checkout/pay", pair: "q2r", headers: { "Content-Type": "application/json" }, body: { order_id: "ord_8812", transient_token: TT } },
+    { id: "s4", section: "Pay", kind: "request", from: "backend", to: "cybersource", title: "Read what the customer entered", method: "GET", path: "/up/v1/payment-details/{transientToken}", ep: "GET /up/v1/payment-details/:token", pair: "s4r", headers: H, format: "none",
+      note: "Optional: the billing and shipping details Unified Checkout collected, with the card masked, so your order system can store them." },
+    { id: "s4r", section: "Pay", kind: "response", from: "cybersource", to: "backend", title: "Checkout details", status: "200 OK", path: "masked card, billTo, shipTo", pair: "s4",
+      body: { paymentInformation: { card: { number: "XXXXXXXXXXXX1111", expirationMonth: "12", expirationYear: "2031", type: "001" } },
+        orderInformation: { amountDetails: { totalAmount: "49.99", currency: "USD" }, billTo: { firstName: "Jamie", lastName: "Lee", email: "jamie@example.com", country: "US" }, shipTo: { firstName: "Jamie", lastName: "Lee", address1: "1 Market St", locality: "San Francisco", administrativeArea: "CA", postalCode: "94105", country: "US" } } } },
+    { id: "s5", section: "Pay", kind: "request", from: "backend", to: "cybersource", title: "Authorize and capture", method: "POST", path: "/pts/v2/payments", pair: "s5r", headers: H,
+      body: { clientReferenceInformation: { code: "ord_8812" }, processingInformation: { capture: true }, orderInformation: { amountDetails: { totalAmount: "49.99", currency: "USD" } }, tokenInformation: { transientTokenJwt: TT } },
+      note: "The token carries the card and the billing details, so the request needs only the amount. capture: true authorizes and captures in one call; leave it out to capture at shipping. (Unified Checkout can also complete the payment itself with a completeMandate in the capture context; this flow keeps the payment on your server.)" },
+    { id: "s5r", section: "Pay", kind: "response", from: "cybersource", to: "backend", title: "Payment result", status: "201 Created", path: "status AUTHORIZED", pair: "s5",
       body: { id: "7643180001506546803954", status: "AUTHORIZED", clientReferenceInformation: { code: "ord_8812" }, processorInformation: { approvalCode: "831000", responseCode: "00" }, orderInformation: { amountDetails: { authorizedAmount: "49.99", currency: "USD" } } } },
-    { id: "q1r", section: "Pay", alt: OK, kind: "response", from: "backend", to: "frontend", title: "Paid", status: "200 OK", path: "ok", pair: "q1", body: { paid: true } },
-    { id: "u2", section: "Pay", alt: OK, kind: "async", ui: true, from: "frontend", to: "customer", title: "Order confirmed", method: "Screen", path: "thank-you page", ep: "confirmation", format: "fields", body: [["Screen", "Thanks! Order ord_8812 is confirmed."]] },
-    { id: "u3", section: "Pay", alt: NO, kind: "async", ui: true, from: "frontend", to: "customer", title: "Card declined", method: "Screen", path: "error", ep: "declined", format: "fields", body: [["Screen", "Your card was declined. Try another card."]] },
-    { id: "g1", section: "Pay", alt: NO, kind: "goto", at: "customer", target: "u1", title: "Customer tries another card" }
+    { id: "q2r", section: "Result", alt: OK, kind: "response", from: "backend", to: "frontend", title: "Paid", status: "200 OK", path: "ok", pair: "q2", body: { paid: true, order_id: "ord_8812" } },
+    { id: "u3", section: "Result", alt: OK, kind: "async", ui: true, from: "frontend", to: "customer", title: "Order confirmed", method: "Screen", path: "thank-you page", ep: "confirmation", format: "fields", body: [["Screen", "Thanks! Order ord_8812 is confirmed."]] },
+    { id: "q2d", section: "Result", alt: NO, kind: "response", from: "backend", to: "frontend", title: "Declined", status: "402", path: "declined", pair: "q2", body: { paid: false, reason: "declined" } },
+    { id: "u4", section: "Result", alt: NO, kind: "async", ui: true, from: "frontend", to: "customer", title: "Card declined", method: "Screen", path: "error", ep: "declined", format: "fields", body: [["Screen", "Your payment was declined. Try another card or payment method."]] },
+    { id: "g1", section: "Result", alt: NO, kind: "goto", at: "customer", target: "q1", title: "Start a new checkout session",
+      note: "A transient token is single-use, so a retry starts with a fresh capture context." }
   ], [{ id: "auth", question: "Authorized?", options: [
     { id: "ok", label: "Authorized", guard: "AUTHORIZED", tone: "ok", live: "status=AUTHORIZED", desc: "The issuer approved. Capture happened in the same call." },
     { id: "no", label: "Declined", guard: "DECLINED", tone: "bad", live: "status=DECLINED|AUTHORIZED_RISK_DECLINED|INVALID_REQUEST", desc: "The issuer or fraud screening declined." }] }]);
@@ -3736,7 +3773,7 @@ const TEMPLATES = [
   { id: "claude", title: "Support assistant with Claude", desc: "Claude calls your order-lookup tool, then answers. A full tool-use round trip.", data: () => claudeTemplate() },
   { id: "twilio", title: "SMS and phone verification with Twilio", desc: "A shipping text (free with test credentials), then a one-time code with Verify.", data: () => twilioTemplate() },
   { id: "alpaca", title: "Paper trading with Alpaca", desc: "Buying power, a live quote, a market order, and whether it filled.", data: () => alpacaTemplate() },
-  { id: "cybersource", title: "Card payment with CyberSource Microform", desc: "Capture context, hosted card fields, a transient token and a payment. Illustrative: Send needs signing first.", data: () => cybersourceTemplate() }
+  { id: "cybersource", title: "Card payment with CyberSource Unified Checkout", desc: "Capture context, CyberSource's payment UI in your page, a transient token and a payment. Illustrative: Send needs signing first.", data: () => cybersourceTemplate() }
 ];
 function showNewDemo() {
   openModal(`<div class="eyebrow">New demo</div><h2>Start from</h2>

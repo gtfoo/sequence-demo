@@ -424,6 +424,8 @@ async function catalogTests() {
   ok(E("buildRun(byId.t1).req.url") === "https://api.twilio.com/2010-04-01/Accounts/AC" + "a".repeat(32) + "/Messages.json" && /Fill in \{ServiceSid\}/.test(E("buildRun(byId.v3).error")), "Twilio: the SMS fills in your Account SID; Verify asks for your service id");
   E("FLOW = normalizeFlow(cybersourceTemplate()); commit(); render()");
   ok(E("FLOW.messages.filter(runnable).length") === 0, "CyberSource is illustrative until signing exists: nothing offers Send");
+  ok(E("['u1','q1','s1','s1r','q1r','s2'].map(id => FLOW.messages.findIndex(m => m.id === id)).every((v, i, a) => i === 0 || v > a[i - 1])"), "Unified Checkout: the page asks your server, which gets the capture context, before the payment UI loads");
+  ok(E("byId.u2.from") === "customer" && E("byId.u2.to") === "cybersource" && E("byId.s1.path") === "/up/v1/capture-contexts", "the customer's card entry goes into CyberSource's UI, and the capture context is Unified Checkout's");
   E("localStorage.removeItem('sequence-demo:keys:v1')");
 
   // collapsing sections and flows

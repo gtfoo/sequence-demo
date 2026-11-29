@@ -34,7 +34,7 @@ Interactive sequence diagrams for presales demos.
 - **Templates for every API:** New demo → Start from offers a working flow for
   each catalog: Stripe card payment, OpenAI and ElevenLabs voice agents, a
   Claude support assistant that calls a tool, Twilio SMS and phone
-  verification, Alpaca paper trading, and CyberSource Microform (diagram only
+  verification, Alpaca paper trading, and CyberSource Unified Checkout (diagram only
   for now).
 - **Accounts and sharing (optional):** sign in with an emailed link or a
   passkey to save demos to your account. Share a demo by link (view only),

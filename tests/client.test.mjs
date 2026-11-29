@@ -4,6 +4,7 @@
 // Usage: node tests/client.test.mjs   (needs out/ built: npm run build)
 import { spawn } from "node:child_process";
 import net from "node:net";
+import http from "node:http";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -17,6 +18,17 @@ const dir = mkdtempSync(join(tmpdir(), "seqdemo-client-"));
 // collided with the previous suite's server still releasing its port.
 const PORT = await new Promise((res, rej) => { const srv = net.createServer(); srv.once("error", rej); srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => res(port)); }); });
 const B = `http://127.0.0.1:${PORT}`;
+// a fake vendor for Send, so no test ever calls a real API
+let lastUp = null;
+const AUDIO = Buffer.from([0x49, 0x44, 0x33, 0x04, 0x00, 0xff, 0xfb, 0x90]);
+const upstream = http.createServer((req, res) => { let body = ""; req.on("data", c => body += c); req.on("end", () => {
+  lastUp = { method: req.method, url: req.url, headers: req.headers, body };
+  if (req.url.startsWith("/audio")) { res.writeHead(200, { "content-type": "audio/mpeg" }); res.end(AUDIO); return; }
+  res.writeHead(201, { "content-type": "application/json", "request-id": "req_live_1" }); res.end(JSON.stringify({ id: "ch_live_123", object: "charge", received: body }));
+}); });
+const UP = await new Promise((res, rej) => { const srv = net.createServer(); srv.once("error", rej); srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => res(port)); }); });
+await new Promise(r => upstream.listen(UP, "127.0.0.1", r));
+const UPBASE = `http://127.0.0.1:${UP}`;
 const OUTBOX = join(dir, "outbox.jsonl");
 let passed = 0, failed = 0;
 const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); c ? passed++ : failed++; };
@@ -25,7 +37,7 @@ async function until(fn, ms = 3000) { const t = Date.now(); while (Date.now() - 
 
 const server = spawn(process.execPath, [join(ROOT, "server/index.mjs")], {
   env: { ...process.env, DATA_DIR: join(dir, "data"), AUTH_SECRET: randomBytes(32).toString("base64"), AUTH_RESEND_KEY: "re_test",
-    AUTH_PASSKEYS: "1", EMAIL_OUTBOX: OUTBOX, PORT: String(PORT), STATIC_DIR: join(ROOT, "out"), SERVE_STATIC: "1" },
+    AUTH_PASSKEYS: "1", EMAIL_OUTBOX: OUTBOX, PORT: String(PORT), STATIC_DIR: join(ROOT, "out"), SERVE_STATIC: "1", RUN_TEST_HOST: `127.0.0.1:${UP}` },
   stdio: ["ignore", "pipe", "pipe"]
 });
 let log = ""; server.stdout.on("data", d => log += d); server.stderr.on("data", d => log += d);
@@ -128,6 +140,49 @@ try {
   click(p, btn(p, /Load their version/));
   ok(await until(() => p.E("FLOW.title") === "Saved from my laptop" && p.E("acct.demo.version") === 3), "Load their version brings in the newer one");
 
+  // Send: run a step against the (fake) vendor
+  p.E(`RUN_VENDORS.testvendor = { name: "Test API", fields: [["key", "API key", "k_…", true]], hint: "test", base: () => "${UPBASE}", auth: e => ({ Authorization: "Bearer " + e.key }), idem: true }`);
+  p.E(`(() => { FLOW.participants.push({ id: "tv", name: "Test API", color: "green", api: "testvendor", checklist: [] });
+    FLOW.messages.push({ id: "tvq", section: "Live", kind: "request", from: "backend", to: "tv", title: "Create charge", method: "POST", path: "/v1/charges", format: "form", body: [["amount", "2000"], ["currency", "usd"]], headers: { Authorization: "Bearer sk_test_51…", "X-Demo": "1" } },
+      { id: "tvr", section: "Live", kind: "response", from: "tv", to: "backend", title: "Charge", status: "200 OK", pair: "tvq", format: "json", body: { example: true } },
+      { id: "tva", section: "Live", kind: "request", from: "backend", to: "tv", title: "Speak", method: "GET", path: "/audio", format: "none" },
+      { id: "tvh", section: "Live", kind: "request", from: "backend", to: "tv", title: "Needs an id", method: "GET", path: "/v1/charges/{charge}", format: "none" });
+    commit(); state.mode = "view"; state.sel = "tvq"; render(); })()`);
+  ok(/Send for real/.test(p.d.getElementById("side").textContent) && btn(p, /^Send to Test API$/) && btn(p, /^Add Test API key$/), "a step sent to an API with a catalog gets a Send panel");
+  click(p, btn(p, /^Send to Test API$/));
+  ok(await until(() => /API keys/.test(modalText(p)) && p.d.getElementById("key-testvendor-key")) && /Add your Test API api key first/.test(p.d.getElementById("toastMsg").textContent), "Send without a key asks for one in the API keys dialog");
+  { const k = p.d.getElementById("key-testvendor-key"); k.value = "k_SECRET_42"; k.dispatchEvent(new p.w.Event("input", { bubbles: true })); }
+  ok(JSON.parse(p.w.localStorage.getItem("sequence-demo:keys:v1")).testvendor.key === "k_SECRET_42", "the key is kept in this browser");
+  p.E("closeModal(true); renderSide()");
+  ok(/Using your Test API api key ••••T_42/.test(p.d.getElementById("side").textContent.replace(/\s+/g, " ")) || /••••_42/.test(p.d.getElementById("side").textContent), "the panel shows which key it will use, masked");
+  click(p, btn(p, /^Send to Test API$/));
+  ok(await until(() => p.E("runLive.get('tvq') && runLive.get('tvq').res && runLive.get('tvq').res.status") === 201), "Send goes through the relay and the real status comes back");
+  ok(lastUp && lastUp.method === "POST" && lastUp.url === "/v1/charges" && lastUp.headers.authorization === "Bearer k_SECRET_42" && lastUp.headers["x-demo"] === "1" && lastUp.body === "amount=2000&currency=usd", "the vendor gets the step's method, path, form body and headers, with your key in place of the placeholder");
+  ok(/^[0-9a-f-]{36}$/.test(lastUp.headers["idempotency-key"] || "") && lastUp.headers["content-type"] === "application/x-www-form-urlencoded", "with a fresh Idempotency-Key and the right content type");
+  { const side = p.d.getElementById("side").textContent.replace(/\s+/g, " ");
+    ok(/201 Created/.test(side) && /ch_live_123/.test(side) && /POST http:\/\/127\.0\.0\.1:\d+\/v1\/charges/.test(side) && btn(p, /^Send again$/), "the live response shows status, timing, URL and body"); }
+  ok(/LIVE 201/.test(p.d.querySelector('#bodyG [data-msg="tvr"] .t-ep').textContent), "the paired response arrow is tagged LIVE 201 on the diagram");
+  click(p, p.d.querySelector('#bodyG [data-msg="tvr"] .hit'));
+  ok(/Live response/.test(p.d.getElementById("side").textContent) && /ch_live_123/.test(p.d.getElementById("side").textContent), "the response step shows the live response too");
+  click(p, p.d.querySelector('#bodyG [data-msg="tva"] .hit'));
+  click(p, btn(p, /^Send to Test API$/));
+  ok(await until(() => p.d.querySelector("#side audio") && p.d.querySelector("#side audio").getAttribute("src").startsWith("data:audio/mpeg;base64,")), "an audio response gets a player");
+  click(p, p.d.querySelector('#bodyG [data-msg="tvh"] .hit'));
+  const before = lastUp;
+  click(p, btn(p, /^Send to Test API$/));
+  ok(/Fill in \{charge\} in the path first/.test(p.d.getElementById("toastMsg").textContent) && lastUp === before, "a path with a {placeholder} isn't sent");
+  ok(await until(async () => !p.E("acct.dirty") && !(await (await alex.pf(`${B}/api/demos/${p.E("acct.demo.id")}`)).text()).includes("k_SECRET_42")), "keys never go into the saved demo");
+  { // a live Stripe key needs a second click (the second click is not made here: no real request)
+    const keys = JSON.parse(p.w.localStorage.getItem("sequence-demo:keys:v1")); keys.stripe = { key: "sk_live_notreal" }; p.w.localStorage.setItem("sequence-demo:keys:v1", JSON.stringify(keys));
+    click(p, p.d.querySelector('#bodyG [data-msg="m2"] .hit'));
+    ok(/This is a live key/.test(p.d.getElementById("side").textContent), "a live Stripe key is called out");
+    click(p, btn(p, /^Send to Stripe$/));
+    ok(btn(p, /^Click again: LIVE key$/) && !p.E("runLive.has('m2')"), "and the first click only arms it");
+    delete keys.stripe; p.w.localStorage.setItem("sequence-demo:keys:v1", JSON.stringify(keys));
+  }
+  p.E("state.sel = null; state.mode = 'edit'; FLOW.messages = FLOW.messages.filter(m => !/^tv/.test(m.id)); FLOW.participants = FLOW.participants.filter(x => x.id !== 'tv'); commit(); render()");
+  await until(() => !p.E("acct.dirty") && !p.E("acct.saving"));
+
   // share: link, invite
   click(p, btn(p, /Share/));
   ok(await until(() => /Who can open it/.test(modalText(p))), "Share opens the share dialog");
@@ -143,6 +198,9 @@ try {
   let s = await stranger.open(`/d/${id}`);
   ok(await until(() => s.E("acct.demo && acct.demo.role") === "viewer"), "anyone with the link opens it as a viewer");
   ok(s.E("FLOW.title") === "Saved from my laptop" && s.d.getElementById("modeEdit").disabled && /View only/.test(s.d.getElementById("acctSlot").textContent), "they see the demo, View only, and Edit is disabled");
+  s.E("state.sel = 'm2'; render()");
+  ok(/Sign in to send this request to Stripe/.test(s.d.getElementById("side").textContent), "signed out, the Send panel asks to sign in");
+  s.E("state.sel = null; render()");
   s.E("setMode('edit')");
   ok(s.E("state.mode") === "view", "and cannot switch to Edit");
   ok(/og:title" content="Saved from my laptop · Sequence Demo"/.test(await (await stranger.pf(`${B}/d/${id}`)).text()), "the link has a preview title");
@@ -236,7 +294,7 @@ try {
 } catch (e) {
   failed++; console.log("FAIL threw: " + (e.stack || e));
 } finally {
-  server.kill(); await sleep(100);
+  server.kill(); upstream.close(); await sleep(100);
   try { rmSync(dir, { recursive: true, force: true }); } catch { /* leave it */ }
   if (failed && log) console.log("--- server log ---\n" + log.slice(-1500));
   console.log(`${passed} passed, ${failed} failed`);

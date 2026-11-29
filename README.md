@@ -18,6 +18,9 @@ Interactive sequence diagrams for presales demos.
   (`npm run catalog`).
 - **Home:** signed in, the start page lists your demos as cards with
   thumbnails (recent, yours, shared with you, public), with search and sort.
+- **Send for real:** signed in, press Send on a step from Stripe, Claude, OpenAI,
+  ElevenLabs, Twilio or Alpaca to call the real API with your own test key and
+  see the live response (JSON, or an audio player). Keys stay in your browser.
 - **Accounts and sharing (optional):** sign in with an emailed link or a
   passkey to save demos to your account. Share a demo by link (view only),
   publish it to the public gallery, or invite someone by email to view or edit
@@ -36,7 +39,7 @@ It is one HTML file with no build dependencies:
 
 ```bash
 npm run build        # writes out/index.html
-npm test             # builds, then 215 end-to-end checks (page, API, page + API)
+npm test             # builds, then 254 end-to-end checks (page, API, page + API)
 ```
 
 Open `out/index.html` in a browser. Edits are saved in that browser only;

@@ -390,6 +390,31 @@ body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transpa
   .home-main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 }
 @media (max-width: 960px) { .at-home .home { min-height: calc(100vh - 60px); } }
+
+/* Send */
+.runbox { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: color-mix(in srgb, var(--bg) 50%, var(--panel)); }
+.runbox h3 { margin: 0; }
+.run-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
+.warn { color: var(--danger); }
+.live { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.live.err p { color: var(--danger); }
+.live-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.schip { font: 600 11.5px var(--mono); padding: 2px 8px; border-radius: 999px; }
+.schip.s2 { background: color-mix(in srgb, var(--c-teal) 18%, var(--panel)); color: var(--c-teal); }
+.schip.s3 { background: color-mix(in srgb, var(--c-blue) 18%, var(--panel)); color: var(--c-blue); }
+.schip.s4 { background: color-mix(in srgb, var(--c-amber) 20%, var(--panel)); color: var(--c-amber); }
+.schip.s5 { background: color-mix(in srgb, var(--c-red) 18%, var(--panel)); color: var(--c-red); }
+.live-url { font: 400 11.5px var(--mono); color: var(--fg-2); overflow-wrap: anywhere; }
+.live audio { width: 100%; }
+.live-img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+.live details summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+.live details .kv { margin-top: 6px; }
+.b-live { background: color-mix(in srgb, var(--c-teal) 18%, var(--panel)); color: var(--c-teal); }
+.t-ep .tag-live { font-weight: 700; fill: var(--c-teal); }
+.keyset { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.keyset.focus { border-color: var(--ink); }
+.keyset .field input { width: 100%; box-sizing: border-box; border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 10px; background: var(--panel); color: var(--fg); font: 400 13px var(--mono); }
 /* Sidebar */
 .side { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; min-height: 0; }
 .side-inner {
@@ -1361,7 +1386,8 @@ function renderCanvas() {
     const head = filled
       ? `<path class="a-head fill" d="M${tip} ${yy} L${hx} ${yy - 5} L${hx} ${yy + 5} Z"/>`
       : `<path class="a-head open" d="M${hx} ${yy - 5.5} L${tip} ${yy} L${hx} ${yy + 5.5}"/>`;
-    const tag = m.webhook && m.kind === "request" ? `<tspan class="tag">WEBHOOK </tspan>` : m.ui ? `<tspan class="tag-ui">UI </tspan>` : m.kind === "async" ? `<tspan class="tag-async">ASYNC </tspan>` : "";
+    const liveOut = m.kind === "response" && typeof runLive !== "undefined" && pairOf(m) ? runLive.get(pairOf(m).id) : null;
+    const tag = liveOut && liveOut.res ? `<tspan class="tag-live">LIVE ${liveOut.res.status} </tspan>` : m.webhook && m.kind === "request" ? `<tspan class="tag">WEBHOOK </tspan>` : m.ui ? `<tspan class="tag-ui">UI </tspan>` : m.kind === "async" ? `<tspan class="tag-async">ASYNC </tspan>` : "";
     const ept = epText(m) || (edit ? "add endpoint" : "");
     const warn = edit && m.kind === "request" && !pairOf(m) ? `<tspan class="tag-warn"> · no response</tspan>` : "";
     const hit = edit
@@ -2109,6 +2135,7 @@ function sideMessage(id) {
     </div>
     ${tabs ? `<section><h3>${syncLabel}</h3>${tabs}</section>` : `<div class="eyebrow">${syncLabel}</div>`}
     ${endpoint}
+    ${typeof runPanel === "function" ? runPanel(m) : ""}
     ${m.note ? `<div class="talk" style="${pc(m.from)}"><div class="eyebrow">Talking point</div>${esc(m.note)}</div>` : ""}
     ${m.code ? `<section><div class="codehead"><h3>Code on ${esc(pById[m.from].name.toLowerCase())}</h3></div><pre class="code">${esc(m.code)}</pre></section>` : ""}
     ${hdrs}
@@ -2184,6 +2211,7 @@ function sideEditMessage(m) {
   return `
     <button class="back" type="button" data-act="back">&larr; Flow settings</button>
     <div><div class="eyebrow">Editing step ${m._n || "–"}${m._n ? "" : " · in a hidden branch"}</div><h2>${esc(m.title)}</h2></div>
+    ${typeof runPanel === "function" ? runPanel(m) : ""}
     <div class="form">
       ${fld("Title", inp("msg", "title", m.title))}
       <div class="row2">${fld("From", dropdown("msg", "from", P, m.from))}${fld("To", dropdown("msg", "to", P, m.to))}</div>
@@ -3214,7 +3242,7 @@ async function showAccount() {
     ${acct.passkeys ? `<section><h3>Passkeys <span class="n">${list.length}</span></h3>
       ${list.length ? `<div class="mlist">${list.map(p => `<div class="mrow static"><span></span><span class="mt">${p.synced ? "Synced passkey" : "Device passkey"}</span><button class="xbtn" type="button" data-a="remove-passkey" data-id="${esc(p.id)}" aria-label="Remove passkey">✕</button><span class="mc">added ${esc(p.addedOn)}</span></div>`).join("")}</div>` : `<p class="muted">None yet. A passkey signs you in on this device without an email.</p>`}
       <div class="sheet-actions"><button class="btn" type="button" data-a="add-passkey">Add a passkey on this device</button></div></section>` : ""}
-    <div class="sheet-actions"><button class="btn" type="button" data-a="my-demos">My demos</button><button class="btn" type="button" data-a="signout">Sign out</button><button class="btn danger" type="button" data-a="signout-all">Sign out everywhere</button></div>`, { label: "Account" });
+    <div class="sheet-actions"><button class="btn" type="button" data-a="keys">API keys for Send</button><button class="btn" type="button" data-a="my-demos">My demos</button><button class="btn" type="button" data-a="signout">Sign out</button><button class="btn danger" type="button" data-a="signout-all">Sign out everywhere</button></div>`, { label: "Account" });
 }
 
 /* ---------------- demos ---------------- */
@@ -3411,6 +3439,9 @@ document.addEventListener("click", async e => {
   if (HOME_ACTIONS.has(a)) { await homeAction(a, b); return; }
   switch (a) {
     case "close": closeModal(); break;
+    case "send": sendStep(b.dataset.id); break;
+    case "keys": showKeys(b.dataset.vendor); break;
+    case "keys-clear": saveKeys({}); showKeys(); toast("Removed every key from this browser."); break;
     case "signin": showSignin({}); break;
     case "passkey-signin": passkeySignIn(b.dataset.back); break;
     case "account": showAccount(); break;
@@ -3652,6 +3683,148 @@ document.addEventListener("input", e => { if (e.target.id === "home-q") { home.q
 document.addEventListener("change", e => { if (e.target.id === "home-sort") { home.sort = e.target.value; renderHome(); } });
 document.addEventListener("click", e => { if (home.menuFor && home.on && !(e.target.closest && e.target.closest(".card-pop, .card-more"))) { home.menuFor = null; renderHome(); } }, true);
 document.addEventListener("keydown", e => { if (home.on && home.menuFor && e.key === "Escape") { home.menuFor = null; renderHome(); } });
+
+/* ================= Send: run a step against the real API ================= */
+// Keys live only in this browser (localStorage). Pressing Send posts the request
+// to /api/run, which forwards it to the vendor and returns the response; the
+// server never stores or logs the key. Signed-in only.
+const KEYS_STORE = "sequence-demo:keys:v1";
+const runLive = new Map();  // request step id -> { res | error, at, req }
+let runBusy = null, liveArmed = null;
+const b64 = s => { try { return btoa(unescape(encodeURIComponent(s))); } catch (_) { return btoa(s); } };
+const RUN_VENDORS = {
+  stripe: { name: "Stripe", fields: [["key", "Secret key", "sk_test_…", true]], hint: "Use a test-mode key (sk_test_…), from the Stripe Dashboard under Developers → API keys.",
+    base: () => "https://api.stripe.com", auth: e => ({ Authorization: `Bearer ${e.key}` }), idem: true,
+    live: e => /^(sk|rk)_live_/.test(e.key || "") },
+  anthropic: { name: "Claude", fields: [["key", "API key", "sk-ant-api03-…", true]], hint: "An API key from the Claude Console. Each request uses your credits.",
+    base: () => "https://api.anthropic.com", auth: e => ({ "x-api-key": e.key }) },
+  openai: { name: "OpenAI", fields: [["key", "API key", "sk-…", true]], hint: "An API key from the OpenAI platform. Each request uses your credits.",
+    base: path => /^\/v1\//.test(path) ? "https://api.openai.com" : "https://api.openai.com/v1", auth: e => ({ Authorization: `Bearer ${e.key}` }) },
+  elevenlabs: { name: "ElevenLabs", fields: [["key", "API key", "sk_…", true]], hint: "An API key from ElevenLabs. Speech uses your character credits.",
+    base: () => "https://api.elevenlabs.io", auth: e => ({ "xi-api-key": e.key }) },
+  twilio: { name: "Twilio", fields: [["sid", "Account SID", "AC…", false], ["token", "Auth token", "", true]], hint: "Test credentials (Console → Account → API keys & tokens) send nothing and cost nothing.",
+    base: path => /^\/v2\//.test(path) ? "https://verify.twilio.com" : "https://api.twilio.com",
+    auth: e => ({ Authorization: `Basic ${b64(`${e.sid}:${e.token}`)}` }),
+    fixPath: (p, e) => e.sid ? p.replace(/\/Accounts\/(AC[0-9a-fA-Fx]{32}|\{AccountSid\})/, `/Accounts/${e.sid}`) : p },
+  alpaca: { name: "Alpaca", fields: [["keyId", "API key ID", "PK…", false], ["secret", "Secret key", "", true], ["base", "Trading URL", "https://paper-api.alpaca.markets", false, true]],
+    hint: "Paper-trading keys and the paper URL place no real orders.",
+    base: (path, op, e) => /^MarketData:/.test(op) ? "https://data.alpaca.markets" : /^Broker:/.test(op) ? "https://broker-api.sandbox.alpaca.markets" : (e.base || "https://paper-api.alpaca.markets"),
+    auth: (e, op) => /^Broker:/.test(op) ? { Authorization: `Basic ${b64(`${e.keyId}:${e.secret}`)}` } : { "APCA-API-KEY-ID": e.keyId, "APCA-API-SECRET-KEY": e.secret },
+    live: e => /api\.alpaca\.markets/.test(e.base || "") && !/paper-api/.test(e.base || "") }
+};
+function loadKeys() { try { return JSON.parse(localStorage.getItem(KEYS_STORE) || "{}") || {}; } catch (_) { return {}; } }
+function saveKeys(k) { try { localStorage.setItem(KEYS_STORE, JSON.stringify(k)); return true; } catch (_) { return false; } }
+function runVendorOf(m) { const v = (m.api && m.api.vendor) || (pById[m.to] && pById[m.to].api); return v && RUN_VENDORS[v] ? v : null; }
+const runnable = m => isMsg(m) && m.kind === "request" && !m.webhook && !!runVendorOf(m) && /^(GET|POST|PUT|PATCH|DELETE)$/i.test(m.method || "");
+const keyMask = s => s ? `••••${String(s).slice(-4)}` : "";
+const vendorKeysReady = (v, env) => RUN_VENDORS[v].fields.every(([k, , , , optional]) => optional || String(env[k] || "").trim());
+
+function buildRun(m) {
+  const vendor = runVendorOf(m), V = RUN_VENDORS[vendor], env = loadKeys()[vendor] || {};
+  if (!vendorKeysReady(vendor, env)) return { vendor, needKeys: true, error: `Add your ${V.name} ${V.fields.filter(([k, , , , o]) => !o && !String(env[k] || "").trim()).map(f => f[1].toLowerCase()).join(" and ")} first.` };
+  let path = String(m.path || "").trim();
+  if (V.fixPath) path = V.fixPath(path, env);
+  const hole = /\{[^}]+\}/.exec(path);
+  if (hole) return { vendor, error: `Fill in ${hole[0]} in the path first (Edit mode, this step's settings).` };
+  const op = (m.api && m.api.op) || "";
+  const url = /^https?:\/\//i.test(path) ? path : V.base(path, op, env).replace(/\/$/, "") + (path.startsWith("/") ? path : "/" + path);
+  const method = String(m.method).toUpperCase(), headers = {};
+  for (const [k, v] of Object.entries(m.headers || {})) {
+    if (/…/.test(String(v)) || /^(authorization|x-api-key|xi-api-key|apca-api-key-id|apca-api-secret-key|idempotency-key|content-length|host|cookie)$/i.test(k)) continue;
+    headers[k] = String(v);
+  }
+  const setType = t => { for (const k of Object.keys(headers)) if (/^content-type$/i.test(k)) delete headers[k]; headers["Content-Type"] = t; };
+  let body = null;
+  if (method !== "GET" && method !== "DELETE") {
+    const ct = Object.entries(headers).find(([k]) => /^content-type$/i.test(k));
+    if (ct && /multipart/i.test(ct[1])) return { vendor, error: "This endpoint uploads files (multipart). Send can't do uploads yet." };
+    const f = fmtOf(m);
+    if (f === "json") { body = JSON.stringify(m.body === undefined ? {} : m.body); setType("application/json"); }
+    else if (f === "form") { body = new URLSearchParams(pairsOf(m).map(([k, v]) => [String(k), String(v)])).toString(); setType("application/x-www-form-urlencoded"); }
+    else if (f === "fields") return { vendor, error: "This step's body is an illustrative field list. Set its body format to JSON or form fields to send it." };
+  }
+  Object.assign(headers, V.auth(env, op));
+  if (V.idem && method === "POST") headers["Idempotency-Key"] = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)); // a re-run never double-charges
+  return { vendor, live: V.live ? V.live(env) : false, req: { vendor, method, url, headers, body } };
+}
+async function sendStep(id) {
+  const m = byId[id]; if (!m || !runnable(m) || runBusy) return;
+  const b = buildRun(m);
+  if (b.error) { toast(b.error); if (b.needKeys) showKeys(b.vendor); return; }
+  if (b.live && liveArmed !== id) { liveArmed = id; renderSide(); setTimeout(() => { if (liveArmed === id) { liveArmed = null; renderSide(); } }, 5000); return; }
+  liveArmed = null; runBusy = id; renderSide();
+  let out;
+  try {
+    const r = await apiCall("/api/run", { method: "POST", json: b.req });
+    out = r.ok ? { res: r.data } : { error: (r.data && r.data.error) || `error ${r.status}`, status: r.status };
+  } catch (_) { out = { error: "couldn't reach Sequence Demo's server" }; }
+  out.at = Date.now(); out.req = { method: b.req.method, url: b.req.url };
+  runLive.set(id, out); runBusy = null;
+  if (out.status === 401) showSignin({ reason: "Your session ended. Sign in again to send requests." });
+  render();
+}
+function statusClass(s) { return s >= 500 ? "s5" : s >= 400 ? "s4" : s >= 300 ? "s3" : "s2"; }
+const fmtBytes = n => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`;
+function liveHTML(out) {
+  if (!out) return "";
+  if (out.error) return `<div class="live err"><div class="live-head"><span class="schip s5">Not sent</span></div><p>${esc(out.error)}</p></div>`;
+  const r = out.res, type = r.contentType || "";
+  let body;
+  if (r.bodyType === "binary") {
+    body = /^audio\//.test(type) ? `<audio controls src="data:${esc(type.split(";")[0])};base64,${r.body}"></audio>`
+      : /^image\//.test(type) ? `<img class="live-img" alt="Image returned by the API" src="data:${esc(type.split(";")[0])};base64,${r.body}">`
+      : `<p class="muted">Binary response (${esc(type || "unknown type")}, ${fmtBytes(r.bytes)}).</p>`;
+  } else {
+    let parsed; try { parsed = JSON.parse(r.body); } catch (_) { parsed = undefined; }
+    body = parsed !== undefined ? `<pre class="code">${hlJSON(parsed)}</pre>` : r.body ? `<pre class="code">${esc(r.body.length > 20000 ? r.body.slice(0, 20000) + "\n…" : r.body)}</pre>` : `<p class="muted">Empty body.</p>`;
+  }
+  const hdrs = Object.entries(r.headers || {});
+  return `<div class="live">
+    <div class="live-head"><span class="schip ${statusClass(r.status)}">${r.status} ${esc(r.statusText || "")}</span><span class="muted">${r.ms} ms · ${fmtBytes(r.bytes || 0)} · ${esc(ago(new Date(out.at).toISOString()))}</span></div>
+    <div class="live-url"><b>${esc(out.req.method)}</b> ${esc(out.req.url)}</div>
+    ${body}
+    ${hdrs.length ? `<details><summary>Response headers (${hdrs.length})</summary><div class="kv">${hdrs.map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("")}</div></details>` : ""}
+  </div>`;
+}
+function runPanel(m) {
+  if (!acct.api || !isMsg(m)) return "";
+  if (m.kind === "response") {
+    const q = pairOf(m), out = q && runLive.get(q.id);
+    return out && out.res ? `<section class="runbox"><h3>Live response <span class="badge b-live">LIVE</span></h3><p class="fh">From sending step ${q._n}. The example below is unchanged.</p>${liveHTML(out)}</section>` : "";
+  }
+  if (!runnable(m)) return "";
+  const vendor = runVendorOf(m), V = RUN_VENDORS[vendor];
+  if (!acct.user) return `<section class="runbox"><h3>Send for real</h3><p>Sign in to send this request to ${esc(V.name)} with your own test key and see the real response.</p><div class="sheet-actions"><button class="btn" type="button" data-a="signin">Sign in</button></div></section>`;
+  const env = loadKeys()[vendor] || {}, ready = vendorKeysReady(vendor, env), live = V.live && V.live(env);
+  const keyField = V.fields.find(f => f[3]) || V.fields[0];
+  const out = runLive.get(m.id), busy = runBusy === m.id, armed = liveArmed === m.id;
+  return `<section class="runbox">
+    <h3>Send for real</h3>
+    <div class="run-row">
+      <button class="btn btn-primary${live ? " danger-fill" : ""}" type="button" data-a="send" data-id="${esc(m.id)}"${busy ? " disabled" : ""}>${busy ? "Sending…" : armed ? "Click again: LIVE key" : out ? "Send again" : `Send to ${esc(V.name)}`}</button>
+      <button class="btn" type="button" data-a="keys" data-vendor="${esc(vendor)}">${ready ? "API keys" : `Add ${esc(V.name)} key`}</button>
+    </div>
+    <p class="fh">${ready ? `Using your ${esc(V.name)} ${esc(keyField[1].toLowerCase())} ${esc(keyMask(env[keyField[0]]))}, kept in this browser only.` : `Add your ${esc(V.name)} key to send this. It stays in this browser.`}${live ? ` <b class="warn">This is a live key: the request is real.</b>` : ""}</p>
+    ${liveHTML(out)}
+  </section>`;
+}
+function showKeys(focus) {
+  const keys = loadKeys();
+  openModal(`<div class="eyebrow">Send</div><h2>API keys</h2>
+    <p>Keys stay in this browser. When you press Send, the key goes with that one request through Sequence Demo's server to the vendor, and is never stored or logged there. Use test or sandbox keys.</p>
+    ${Object.entries(RUN_VENDORS).map(([v, V]) => { const e = keys[v] || {}, live = V.live && V.live(e); return `<section class="keyset${focus === v ? " focus" : ""}" id="keys-${v}">
+      <h3>${esc(V.name)}${vendorKeysReady(v, e) ? ` <span class="badge b-request">Set</span>` : ""}</h3>
+      ${V.fields.map(([k, label, ph, secret]) => `<label class="field"><span class="fl">${esc(label)}</span><input type="${secret ? "password" : "text"}" id="key-${v}-${k}" data-env="${v}" data-k="${k}" value="${esc(e[k] || "")}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false"></label>`).join("")}
+      <p class="fh">${esc(V.hint)}</p>${live ? `<p class="ferr">This looks like a live key. Requests with it are real.</p>` : ""}
+    </section>`; }).join("")}
+    <div class="sheet-actions"><button class="btn btn-primary" type="button" data-a="close">Done</button><button class="btn danger" type="button" data-a="keys-clear">Remove all keys</button></div>`, { label: "API keys", wide: true });
+  if (focus) { const first = document.querySelector(`#keys-${focus} input`); if (first) first.focus(); }
+}
+document.addEventListener("input", e => {
+  const v = e.target.dataset && e.target.dataset.env; if (!v) return;
+  const keys = loadKeys(); keys[v] = { ...(keys[v] || {}), [e.target.dataset.k]: e.target.value.trim() };
+  if (!saveKeys(keys)) toast("This browser won't store keys (storage is blocked).");
+});
 
 /* ================= Boot ================= */
 rebuild();

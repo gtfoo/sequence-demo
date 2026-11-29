@@ -5,6 +5,10 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
 
 ## Open
 
+- [ ] **Send, next steps:** CyberSource (HTTP-signature signing), streaming for
+      Claude and OpenAI, and "Run the flow" with values passed between steps
+      (e.g. the PaymentIntent id into confirm). v1 shipped 2026-11-29.
+      from: owner, "build something like a Postman", 2026-11-29
 - [ ] **Team workspaces** (shared folders of demos with members), left out of
       v1 by the owner. Invites to one demo cover sharing until then.
       from: owner, sharing choices, 2026-11-28

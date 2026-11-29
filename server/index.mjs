@@ -15,6 +15,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { authHandler, authConfigured, passkeysConfigured, currentUser, revokeSessions } from "./auth.mjs";
 import { demosRouter, roleFor } from "./demos.mjs";
+import { runRouter } from "./run.mjs";
 import { getDb } from "./db.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -54,6 +55,7 @@ export function createApp() {
     res.status(204).end();
   });
 
+  app.use("/api", runRouter); // before demosRouter, whose JSON parser has a different limit
   app.use("/api", (req, res, next) => { res.set("Cache-Control", "no-store"); next(); }, demosRouter);
   app.use("/api", (req, res) => res.status(404).json({ error: "no such endpoint" }));
 

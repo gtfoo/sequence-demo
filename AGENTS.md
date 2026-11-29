@@ -51,6 +51,16 @@ card payment with 3D Secure, an issuer decision and a refund.
   Saves carry the version they started from; an older one gets 409 and the page
   offers "Save mine as a copy" or "Load their version", never a silent
   overwrite. Writes must be same-origin JSON.
+- **Send** (`server/run.mjs`, `/api/run`): a signed-in user runs a catalog step
+  against the real vendor. The page builds the request (`buildRun`) and adds the
+  key from **this browser only** (`localStorage` `sequence-demo:keys:v1`); the
+  relay uses it for that one request and never stores or logs it (the log line
+  is vendor, method, host, status). The relay accepts only https to the
+  vendor's own hosts (`VENDOR_HOSTS`), refuses private addresses, returns
+  redirects unfollowed, caps responses at 5 MB and 60 s, and limits each user to
+  30 a minute, 500 a day, 2 at once. Adding a vendor means a `VENDOR_HOSTS`
+  entry on the server and a `RUN_VENDORS` entry (base URL, auth) in the page.
+  `RUN_TEST_HOST` lets tests reach one local fake vendor; never set it on the box.
 - Never put a private demo's title in a link preview: `/d/<id>` adds preview
   tags only for link and public demos.
 - **Comments exist only inside claude.ai** (the Artifact `comments`
@@ -101,12 +111,13 @@ card payment with 3D Secure, an issuer decision and a refund.
 
 ## Tests
 
-`npm test` builds, then runs three suites: `tests/editor.test.js` (the page in
+`npm test` builds, then runs four suites: `tests/editor.test.js` (the page in
 jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits; 122 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
-the real magic link; 39) and `tests/client.test.mjs` (the real page against a
+the real magic link; 39), `tests/run.test.mjs` (the relay against a local fake
+vendor; 23) and `tests/client.test.mjs` (the real page against a
 real server, as several people: sign-in, home, autosave, conflicts, sharing,
-gallery; 54). The server suites take an OS-assigned free port each run. Run it before calling anything
+gallery, Send; 70). The server suites take an OS-assigned free port each run. Run it before calling anything
 done, and against `out/index.html` after a build change
 (`node tests/editor.test.js out/index.html`). Change a check only when the
 example or the behaviour deliberately changed, and say so in the commit.

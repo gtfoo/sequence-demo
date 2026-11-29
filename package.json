@@ -4,12 +4,13 @@
   "description": "Interactive sequence diagrams for presales demos",
   "scripts": {
     "build": "bash scripts/build.sh",
-    "test": "bash scripts/build.sh >/dev/null && node tests/editor.test.js && node tests/api.test.mjs && node tests/client.test.mjs",
+    "test": "bash scripts/build.sh >/dev/null && node tests/editor.test.js && node tests/api.test.mjs && node tests/run.test.mjs && node tests/client.test.mjs",
     "catalog": "node scripts/build-catalog.mjs",
     "test:editor": "node tests/editor.test.js",
     "test:api": "node tests/api.test.mjs",
     "dev:api": "SERVE_STATIC=1 node server/index.mjs",
-    "test:client": "node tests/client.test.mjs"
+    "test:client": "node tests/client.test.mjs",
+    "test:run": "node tests/run.test.mjs"
   },
   "devDependencies": {
     "jsdom": "26.1.0",

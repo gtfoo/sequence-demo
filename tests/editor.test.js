@@ -408,6 +408,16 @@ async function catalogTests() {
     ok(r.req && r.req.headers["anthropic-version"] === "2023-06-01" && r.req.headers["x-api-key"] === "sk-ant-test" && r.req.url === "https://api.anthropic.com/v1/messages", "with the version header and your key"); }
   ok(E("followLive({ stop_reason: 'end_turn' }, byId.c1).map(h => h.o.id).join()") === "direct", "an answer without a tool switches to Answers directly");
   E("runLive.clear(); localStorage.removeItem('sequence-demo:keys:v1')");
+  // a branch with no steps keeps its frame, so you can switch back
+  E("FLOW = normalizeFlow(claudeTemplate()); state.choice = {}; state.mode = 'view'; commit(); render()");
+  click(d.querySelector('#bodyG [data-act="choose"][data-d="claude"][data-v="direct"]'));
+  ok(E("state.choice.claude") === "direct" && E("LAYOUT.frames.some(f => f.d === 'claude' && f.o === 'direct')"), "choosing a branch with no steps keeps the decision's frame");
+  ok(/No steps in this branch/.test(d.getElementById("bodyG").textContent) && !E("VIS.some(m => m.id === 'o1')"), "it says the branch has no steps, and the tool steps are hidden");
+  { const back = d.querySelector('#bodyG [data-act="choose"][data-d="claude"][data-v="tool"]');
+    ok(!!back, "the switch back to Calls the tool is still there");
+    click(back); }
+  ok(E("state.choice.claude") === "tool" && E("VIS.some(m => m.id === 'o1')") && !/No steps in this branch/.test(d.getElementById("bodyG").textContent), "and switching back shows the tool steps again");
+  E("state.mode = 'edit'; render()");
   E("FLOW = normalizeFlow(alpacaTemplate()); commit(); render(); localStorage.setItem('sequence-demo:keys:v1', JSON.stringify({ alpaca: { keyId: 'PKX', secret: 'S' } }))");
   ok(E("buildRun(byId.a2).req.url") === "https://data.alpaca.markets/v2/stocks/AAPL/quotes/latest" && E("buildRun(byId.a3).req.url") === "https://paper-api.alpaca.markets/v2/orders", "Alpaca: the quote goes to the market-data host, the order to the paper host");
   E("FLOW = normalizeFlow(twilioTemplate()); commit(); render(); localStorage.setItem('sequence-demo:keys:v1', JSON.stringify({ twilio: { sid: 'AC' + 'a'.repeat(32), token: 't' } }))");

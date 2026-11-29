@@ -1172,6 +1172,20 @@ function rebuild() {
   if (state.focus && !pById[state.focus]) state.focus = null;
 }
 function isVisible(m) { return m.kind === "divider" || pathOf(m.alt).every(p => state.choice[p.d] === p.o); }
+/* Decisions whose shown branch has no visible steps. Without a stand-in row their frame (and its switch) would vanish,
+   leaving no way back to the other branches. Each goes where the decision's other branches sit. */
+function emptyBranches() {
+  const out = [];
+  for (const d of FLOW.decisions) {
+    const o = state.choice[d.id];
+    if (!o || (d.parent && !pathOf(d.parent).every(p => state.choice[p.d] === p.o))) continue;
+    const own = FLOW.messages.filter(m => m.alt && pathOf(m.alt).some(p => p.d === d.id));
+    if (!own.length || own.some(m => VIS.includes(m))) continue;
+    const at = FLOW.messages.indexOf(own[0]), pos = VIS.findIndex(v => FLOW.messages.indexOf(v) > at);
+    out.push({ pos: pos < 0 ? VIS.length : pos, at, item: { id: "__empty_" + d.id, kind: "empty", alt: { d: d.id, o }, section: "" } });
+  }
+  return out.sort((a, b) => a.pos - b.pos || a.at - b.at);
+}
 function computeVisible() {
   FLOW.messages.forEach(m => { m._n = null; m._y = null; m._top = null; m._h = null; });
   const ok = m => m.kind === "divider" || (isMsg(m) ? pById[m.from] && pById[m.to] : !!pById[m.at]);
@@ -1231,7 +1245,9 @@ function renderCanvas() {
   let y = 6, lastSec = null, flowNo = 0;
   const secs = [], frames = [], stack = [];
   const closeTop = () => { const fr = stack.pop(); fr.elseY = y + 6; y += F_FOOT; fr.bottom = y - 6; frames.push(fr); lastSec = null; };
-  VIS.forEach(m => {
+  const empties = emptyBranches(), walk = VIS.slice();
+  empties.slice().reverse().forEach(e => walk.splice(e.pos, 0, e.item));
+  walk.forEach(m => {
     const path = m.kind === "divider" ? [] : pathOf(m.alt);
     let k = 0;
     while (k < stack.length && k < path.length && stack[k].d === path[k].d && stack[k].o === path[k].o) k++;
@@ -1247,7 +1263,7 @@ function renderCanvas() {
   let addTop = null;
   if (edit) { addTop = y + 8; y += ADD_H; }
   H = Math.max(y + 24, 220);
-  LAYOUT = { secs, frames, groups: {}, addTop, FX, FX2 };
+  LAYOUT = { secs, frames, groups: {}, addTop, FX, FX2, empties: empties.map(e => e.item) };
   const fx0 = d => FX + d * FI, fx1 = d => FX2 - d * FI;
 
   // activation bars: sync request → its response, on the callee lifeline
@@ -1369,6 +1385,10 @@ function renderCanvas() {
         bx -= 8;
       });
     }
+  });
+
+  LAYOUT.empties.forEach(e => {
+    b += `<text class="else-txt empty-branch" x="${fx0(pathOf(e.alt).length - 1) + 16}" y="${e._y + 4}">No steps in this branch${edit ? ". To put one here, set a step's Branch in its settings." : ": the flow carries on below."}</text>`;
   });
 
   // items and messages

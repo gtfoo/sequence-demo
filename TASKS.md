@@ -9,6 +9,11 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
       for Claude and OpenAI. Send, value passing and Run the flow shipped
       2026-11-29.
       from: owner, "build something like a Postman", 2026-11-29
+- [ ] **Customer screen for more vendors.** Stripe shipped 2026-11-29 (Payment
+      Element + confirmPayment). Next candidates, each an `SDKS` entry and an
+      adapter: Adyen/Braintree drop-ins, Twilio Voice/Video JS (needs a
+      server-minted token step), CyberSource Microform (after signing).
+      from: owner, "handle the front-end integration too", 2026-11-29
 - [ ] **Pin the relay's connection to the address it vetted** (close the
       resolve-then-resolve-again gap): use `https.request` with a `lookup` that
       returns the checked address and `servername` for TLS, instead of `fetch`.

@@ -372,6 +372,17 @@ async function catalogTests() {
     E("state.mode = 'edit'; commit(); render(); fit()");
   }
 
+  // customer screen settings (Edit mode)
+  E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; state.sel = 'c1'; commit(); render()");
+  ok(E("sdkOf(byId.c1)") === "stripe.confirm" && E("sdkOf(byId.e1)") === "stripe.elements" && E("sdkOf(byId.m2)") === null, "the example's frontend Stripe.js steps are marked to run on the customer screen");
+  ok(E("decById('3ds').options.find(o => o.id === 'failed').live") === "error.code=payment_intent_authentication_failure" && E("decById('auth').options.find(o => o.id === 'soft').live").includes("insufficient_funds"), "each branch says which live result it follows, and normalizeFlow keeps it");
+  { const sel = d.querySelector('#side select[data-f="sdk"]');
+    ok(sel && sel.value === "stripe.confirm", "a Stripe step's settings show its Customer screen choice");
+    sel.value = ""; sel.dispatchEvent(new w.Event("change", { bubbles: true }));
+    ok(E("byId.c1.sdk") === "" && E("sdkOf(byId.c1)") === null, "choosing No sends it through the API instead"); }
+  ok(E("followLive({ error: { code: 'card_declined', decline_code: 'lost_card' } }, byId.c1).map(h => h.o.id).join()") === "authenticated,hard" && E("state.choice.auth") === "hard", "a live decline picks the matching branches");
+  ok(E("followLive({ status: 'requires_action' }, byId.c1).length") === 0, "a result no rule matches leaves the diagram alone");
+
   // start a new section at a step
   E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; commit(); render()");
   { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y"));

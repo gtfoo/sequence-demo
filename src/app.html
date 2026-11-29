@@ -416,6 +416,22 @@ body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transpa
 .keyset.focus { border-color: var(--ink); }
 .keyset .field input { width: 100%; box-sizing: border-box; border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 10px; background: var(--panel); color: var(--fg); font: 400 13px var(--mono); }
 
+.cscreen { position: absolute; left: 12px; bottom: 12px; z-index: 7; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; border-radius: 12px; background: var(--panel); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 16px 40px rgb(0 0 0 / .22); }
+.cscreen[hidden] { display: none; }
+.cs-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.cs-dots { letter-spacing: 2px; font-size: 9px; opacity: .6; }
+.cs-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.cs-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.cs-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.cs-total { font-size: 20px; font-weight: 650; }
+.cs-msg { margin: 0; font-size: 13px; }
+.cs-msg.err { color: var(--c-red); }
+.cs-msg.ok { color: var(--c-green); }
+.cs-body .btn-primary { width: 100%; justify-content: center; }
+.cs-cards { font-size: 12px; color: var(--muted); }
+.cs-cards code { font-size: 11.5px; }
+.cs-cards ul { margin: 6px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; }
+.optlive { width: 100%; font-size: 12px; margin-top: 4px; }
 .runbar { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: 12.5px; box-shadow: 0 6px 20px rgb(0 0 0 / .2); }
 .runbar .btn { background: transparent; color: var(--on-ink); border-color: color-mix(in srgb, var(--on-ink) 40%, transparent); }
 .runbar-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-red); animation: runpulse 1.2s ease-in-out infinite; }
@@ -727,7 +743,7 @@ const { client_secret } = await res.json();`,
     body: { order_id: "ord_8812", amount: 4999, currency: "usd", client_secret: SECRET },
     note: "The client_secret lets the frontend confirm this one PaymentIntent and nothing else. The secret key stays on the server." },
   { id: "e1", section: "Checkout", kind: "request", from: "frontend", to: "stripe",
-    title: "Render Payment Element", method: "GET", path: "https://js.stripe.com/v3/elements-inner-payment-….html", ep: "GET js.stripe.com · iframe", pair: "e2",
+    title: "Render Payment Element", method: "GET", path: "https://js.stripe.com/v3/elements-inner-payment-….html", ep: "GET js.stripe.com · iframe", pair: "e2", sdk: "stripe.elements",
     headers: { "Referer": "https://shop.example/checkout", "Sec-Fetch-Dest": "iframe" },
     format: "none",
     code: `const stripe = Stripe("pk_test_51NxR2…");
@@ -748,7 +764,7 @@ elements.create("payment").mount("#payment-element");`,
 
   // Confirm & 3DS
   { id: "c1", section: "Confirm and 3D Secure", kind: "request", from: "frontend", to: "stripe",
-    title: "Confirm payment", method: "POST", path: "/v1/payment_intents/" + PI + "/confirm", ep: "POST /v1/payment_intents/:id/confirm", pair: "c4",
+    title: "Confirm payment", method: "POST", path: "/v1/payment_intents/" + PI + "/confirm", ep: "POST /v1/payment_intents/:id/confirm", pair: "c4", sdk: "stripe.confirm",
     headers: { "Authorization": "Bearer pk_test_51NxR2…", "Content-Type": "application/x-www-form-urlencoded", "Origin": "https://js.stripe.com" },
     format: "form",
     body: [["payment_method", "pm_card_authenticationRequired"], ["payment_method_options[card][request_three_d_secure]", "automatic"], ["return_url", "https://shop.example/checkout/complete"]],
@@ -937,13 +953,15 @@ function buildExample() {
     authenticated: "The customer passes the challenge. Stripe authorizes with the CAVV, fraud liability shifts to the issuer, and the backend fulfils on the webhook. Clearing and payout follow.",
     failed: "The customer fails the challenge. No authorization is sent and nothing is charged. The frontend shows the error, and the backend receives payment_failed and keeps the order open for a retry."
   };
+  // On a live run, the result of confirmPayment() picks the branch (see followLive).
+  const follows = { authenticated: "status=succeeded|processing|requires_capture; error.code=card_declined", failed: "error.code=payment_intent_authentication_failure" };
   return JSON.parse(JSON.stringify({
     version: 1,
     title: "Card payment with Stripe",
     summary: "A customer pays $49.99 by card. The merchant backend creates a PaymentIntent, the merchant frontend renders Stripe's card iframe and confirms the payment directly with Stripe, and the issuer asks for a 3D Secure challenge.",
     participants: EX_PARTICIPANTS.map(p => ({ ...p, color: colors[p.id] || "slate", ...(p.id === "stripe" ? { api: "stripe" } : {}) })),
     groups: Object.entries(EX_GROUPS).map(([id, g]) => ({ id, label: g.label })),
-    decisions: [{ id: "3ds", question: "3DS outcome?", options: Object.entries(EX_OUTCOMES).map(([id, o]) => ({ id, label: o.label, guard: o.guard, tone: o.cls, desc: descs[id] || "" })) }],
+    decisions: [{ id: "3ds", question: "3DS outcome?", options: Object.entries(EX_OUTCOMES).map(([id, o]) => ({ id, label: o.label, guard: o.guard, tone: o.cls, desc: descs[id] || "", live: follows[id] || "" })) }],
     messages: EX_MSGS.map(m => {
       const o = { ...m };
       if (o.branch) { o.alt = { d: "3ds", o: o.branch }; delete o.branch; }
@@ -957,9 +975,9 @@ function buildFullExample() {
   const ex = buildExample();
   ex.decisions[0].options[0].desc = "The customer passes the challenge and Stripe sends the authorization. The nested decision shows what the issuer answers.";
   ex.decisions.push({ id: "auth", parent: { d: "3ds", o: "authenticated" }, question: "Authorization result?", options: [
-    { id: "approved", label: "Approved", guard: "approved", tone: "ok", desc: "The issuer approves. The payment succeeds, the backend fulfils on the webhook, and clearing and payout follow." },
-    { id: "soft", label: "Soft decline", guard: "soft decline · can retry", tone: "neutral", desc: "The issuer declines for a reason that may pass on a retry, such as insufficient funds. The customer is asked to try again and the flow goes back to card entry." },
-    { id: "hard", label: "Hard decline", guard: "hard decline · stop", tone: "bad", desc: "The issuer declines for good, for example a card reported lost. Retrying the same card won't work, so this attempt ends." }] });
+    { id: "approved", label: "Approved", guard: "approved", tone: "ok", live: "status=succeeded|processing|requires_capture", desc: "The issuer approves. The payment succeeds, the backend fulfils on the webhook, and clearing and payout follow." },
+    { id: "soft", label: "Soft decline", guard: "soft decline · can retry", tone: "neutral", live: "error.decline_code=insufficient_funds|generic_decline|do_not_honor|try_again_later|processing_error|card_velocity_exceeded", desc: "The issuer declines for a reason that may pass on a retry, such as insufficient funds. The customer is asked to try again and the flow goes back to card entry." },
+    { id: "hard", label: "Hard decline", guard: "hard decline · stop", tone: "bad", live: "error.decline_code=lost_card|stolen_card|pickup_card|fraudulent|expired_card|incorrect_number|restricted_card|card_not_supported", desc: "The issuer declines for good, for example a card reported lost. Retrying the same card won't work, so this attempt ends." }] });
   const L = ex.messages, idx = id => L.findIndex(m => m.id === id);
   const APPROVED = { d: "auth", o: "approved" }, SOFT = { d: "auth", o: "soft" }, HARD = { d: "auth", o: "hard" };
   ["s5", "s6", "s7", "s8", "s9", "u4", "s10", "s11", "s12", "s13", "s14", "s15"].forEach(id => { L[idx(id)].alt = { ...APPROVED }; });
@@ -1055,7 +1073,7 @@ function normalizeFlow(f) {
   (Array.isArray(f.decisions) ? f.decisions : []).forEach(d => {
     if (!d || !Array.isArray(d.options)) return;
     const nd = { id: uniq(d.id, "d"), question: String(d.question || "Decision?"), options: [], _src: d.id, _parent: d.parent };
-    d.options.forEach(o => { if (o) nd.options.push({ id: uniq(o.id, "o"), label: String(o.label || "Option"), guard: String(o.guard || o.label || ""), tone: ["ok", "bad", "neutral"].includes(o.tone) ? o.tone : "neutral", desc: String(o.desc || ""), _src: o.id }); });
+    d.options.forEach(o => { if (o) nd.options.push({ id: uniq(o.id, "o"), label: String(o.label || "Option"), guard: String(o.guard || o.label || ""), tone: ["ok", "bad", "neutral"].includes(o.tone) ? o.tone : "neutral", desc: String(o.desc || ""), ...(o.live ? { live: String(o.live) } : {}), _src: o.id }); });
     if (nd.options.length) out.decisions.push(nd);
   });
   const mapAlt = alt => {
@@ -2234,6 +2252,7 @@ function sideEditMessage(m) {
            ${fld("Responds to", dropdown("msg", "pair", [["", "Nothing (unpaired)"], ...reqs.map(r => [r.id, `${r._n ? "Step " + r._n + " · " : "Hidden · "}${r.title}`])], m.pair || ""))}`
         : `${apiPicker(m)}<div class="row2 r-method">${fld("Method", inp("msg", "method", m.method || "", 'placeholder="POST"'))}${fld("Path or endpoint", inp("msg", "path", m.path || "", 'placeholder="/v1/…"'))}</div>
            ${m.kind === "request" ? (pair ? `<button class="pairlink" type="button" data-msg="${pair.id}"><span>Response · step ${pair._n}</span><b>${esc(pair.title)} &rarr;</b></button>` : `<button class="btn" type="button" data-act="add-response">+ Add response arrow</button>`) : ""}`}
+      ${m.kind === "request" && runVendorOf(m) === "stripe" ? fld("Customer screen", dropdown("msg", "sdk", [["", "No: send it through the API"], ...Object.entries(SDKS).map(([k, x]) => [k, x.label])], sdkOf(m) || ""), "With a Stripe publishable key, this step runs on a real checkout screen with Stripe.js") : ""}
       ${fld("Label on the diagram", inp("msg", "ep", m.ep || "", `placeholder="${esc(epText({ ...m, ep: undefined }) || "Shown under the arrow")}"`), "Leave empty to show the method and path")}
       <div class="row2">${fld("Section", inp("msg", "section", m.section || "", 'list="secList"'))}${fld("Branch", dropdown("msg", "alt", altOpts, altVal(m)))}</div>
       <datalist id="secList">${sections.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>
@@ -2303,7 +2322,9 @@ function sideEditOverview() {
               ${dropdown("opt", "tone", TONES, o.tone, `data-d="${esc(d.id)}" data-o="${esc(o.id)}" aria-label="Colour"`, o.id)}
               <button type="button" class="xbtn" data-act="del-option" data-d="${esc(d.id)}" data-o="${esc(o.id)}" ${d.options.length <= 2 ? "disabled" : ""} aria-label="Remove option">✕</button>
             </div>
-            ${tarea("opt", "desc", o.desc || "", 2, "", `data-d="${esc(d.id)}" data-o="${esc(o.id)}" placeholder="What happens in the ${esc(o.label)} branch (shown in View mode)" aria-label="Option description"`, o.id)}`).join("")}
+            ${tarea("opt", "desc", o.desc || "", 2, "", `data-d="${esc(d.id)}" data-o="${esc(o.id)}" placeholder="What happens in the ${esc(o.label)} branch (shown in View mode)" aria-label="Option description"`, o.id)}
+            <input type="text" class="mono optlive" id="${fid("opt", "live", o.id)}" data-t="opt" data-f="live" data-d="${esc(d.id)}" data-o="${esc(o.id)}" value="${esc(o.live || "")}" placeholder="On a live run, follow when… e.g. status=succeeded" aria-label="Follow this branch when a live response matches">`).join("")}
+          <span class="fh">On a live run, a response that matches an option's rule (<code>field=value|other</code>, several separated by <code>;</code>) switches the diagram to that branch.</span>
           <div class="rowbtns"><button class="btn" type="button" data-act="add-option" data-d="${esc(d.id)}">+ Option</button><button class="btn danger" type="button" data-act="del-decision" data-d="${esc(d.id)}">Delete decision</button></div>
           <span class="fh">${used} step${used === 1 ? "" : "s"} use this decision. Put a step in a branch from its Branch field.</span>
         </div>`; }).join("")}
@@ -2552,6 +2573,7 @@ function setMsgField(m, f, v, el) {
       m[f] = v; syncPair(m); break;
     }
     case "webhook": case "ui": case "illustrative": if (v) m[f] = true; else delete m[f]; break;
+    case "sdk": m.sdk = SDKS[v] ? v : ""; break;
     case "pair": if (v) { m.pair = v; syncPair(m); } else delete m.pair; break;
     case "alt":
       if (v === "__new") {
@@ -3465,7 +3487,9 @@ document.addEventListener("click", async e => {
     case "close": closeModal(); break;
     case "send": sendStep(b.dataset.id); break;
     case "flow-run": runFlow(); break;
-    case "flow-stop": flowRun.stop = true; renderRunBar(); break;
+    case "flow-stop": flowRun.stop = true; csCancel("Stopped."); renderRunBar(); break;
+    case "cs-pay": csPay(); break;
+    case "cs-close": csClose(); break;
     case "keys": showKeys(b.dataset.vendor); break;
     case "keys-clear": saveKeys({}); showKeys(); toast("Removed every key from this browser."); break;
     case "signin": showSignin({}); break;
@@ -3727,9 +3751,10 @@ let runBusy = null, liveArmed = null;
 const flowRun = { on: false, stop: false, done: 0, total: 0, armed: false };
 const b64 = s => { try { return btoa(unescape(encodeURIComponent(s))); } catch (_) { return btoa(s); } };
 const RUN_VENDORS = {
-  stripe: { name: "Stripe", hosts: ["api.stripe.com"], fields: [["key", "Secret key", "sk_test_…", true]], hint: "Use a test-mode key (sk_test_…), from the Stripe Dashboard under Developers → API keys.",
+  stripe: { name: "Stripe", hosts: ["api.stripe.com"], fields: [["key", "Secret key", "sk_test_…", true], ["pk", "Publishable key, for the customer screen", "pk_test_…", false, true]],
+    hint: "Use test-mode keys (sk_test_… and pk_test_…) from the same account, in the Stripe Dashboard under Developers → API keys. The publishable key lets the customer's steps run on a real checkout screen with Stripe.js; it never leaves this browser.",
     base: () => "https://api.stripe.com", auth: e => ({ Authorization: `Bearer ${e.key}` }), idem: true,
-    live: e => /^(sk|rk)_live_/.test(e.key || "") },
+    live: e => /^(sk|rk)_live_/.test(e.key || "") || /^pk_live_/.test(e.pk || "") },
   anthropic: { name: "Claude", hosts: ["api.anthropic.com"], fields: [["key", "API key", "sk-ant-api03-…", true]], hint: "An API key from the Claude Console. Each request uses your credits.",
     base: () => "https://api.anthropic.com", auth: e => ({ "x-api-key": e.key }) },
   openai: { name: "OpenAI", hosts: ["api.openai.com"], fields: [["key", "API key", "sk-…", true]], hint: "An API key from the OpenAI platform. Each request uses your credits.",
@@ -3752,6 +3777,7 @@ function saveKeys(k) { try { localStorage.setItem(KEYS_STORE, JSON.stringify(k))
 function runVendorOf(m) { const v = (m.api && m.api.vendor) || (pById[m.to] && pById[m.to].api); return v && RUN_VENDORS[v] ? v : null; }
 /* A step can be sent when it's a request to a catalog vendor, and an absolute URL in it is on that vendor's own hosts. */
 function runnable(m) {
+  if (browserStep(m)) return true;
   if (!isMsg(m) || m.kind !== "request" || m.webhook || !/^(GET|POST|PUT|PATCH|DELETE)$/i.test(m.method || "")) return false;
   const v = runVendorOf(m); if (!v) return false;
   const p = String(m.path || "");
@@ -3849,21 +3875,33 @@ function maskHeaders(h) {
   }
   return out;
 }
+const armLive = id => { liveArmed = id; renderSide(); setTimeout(() => { if (liveArmed === id) { liveArmed = null; renderSide(); } }, 5000); };
 async function sendStep(id, opts = {}) {
   const m = byId[id]; if (!m || !runnable(m) || runBusy) return null;
-  const b = buildRun(m);
-  if (b.error) { if (!opts.quiet) { toast(b.error); if (b.needKeys) showKeys(b.vendor); } return { error: b.error }; }
-  if (b.live && !opts.liveOk && liveArmed !== id) { liveArmed = id; renderSide(); setTimeout(() => { if (liveArmed === id) { liveArmed = null; renderSide(); } }, 5000); return null; }
-  liveArmed = null; runBusy = id; renderSide();
   let out;
-  try {
-    const r = await apiCall("/api/run", { method: "POST", json: b.req });
-    out = r.ok ? { res: r.data } : { error: (r.data && r.data.error) || `error ${r.status}`, status: r.status };
-  } catch (_) { out = { error: "couldn't reach Sequence Demo's server" }; }
+  if (browserStep(m)) {
+    const intent = liveIntentBefore(m);
+    if (!intent) { const e = "Send Create PaymentIntent first: the customer screen needs its client_secret."; if (!opts.quiet) toast(e); return { error: e }; }
+    if (RUN_VENDORS.stripe.live({ pk: stripePk() }) && !opts.liveOk && liveArmed !== id) { armLive(id); return null; }
+    liveArmed = null; runBusy = id; renderSide();
+    out = await runBrowserStep(m, intent);
+  } else {
+    const b = buildRun(m);
+    if (b.error) { if (!opts.quiet) { toast(b.error); if (b.needKeys) showKeys(b.vendor); } return { error: b.error }; }
+    if (b.live && !opts.liveOk && liveArmed !== id) { armLive(id); return null; }
+    liveArmed = null; runBusy = id; renderSide();
+    try {
+      const r = await apiCall("/api/run", { method: "POST", json: b.req });
+      out = r.ok ? { res: r.data } : { error: (r.data && r.data.error) || `error ${r.status}`, status: r.status };
+    } catch (_) { out = { error: "couldn't reach Sequence Demo's server" }; }
+    out.req = { method: b.req.method, url: b.req.url, headers: maskHeaders(b.req.headers), body: b.req.body };
+    out.filled = b.used;
+  }
   out.at = Date.now();
-  out.req = { method: b.req.method, url: b.req.url, headers: maskHeaders(b.req.headers), body: b.req.body };
-  out.filled = b.used;
+  out.filled = out.filled || { auto: [], refs: [], missing: [] };
   runLive.set(id, out); runBusy = null;
+  out.followed = followLive(liveJSON(id), m);
+  if (out.followed.length && !opts.quiet) toast(`The diagram now follows the live result: ${out.followed.map(f => f.o.guard || f.o.label).join(", ")}.`);
   if (out.status === 401) showSignin({ reason: "Your session ended. Sign in again to send requests." });
   render();
   return out;
@@ -3883,25 +3921,36 @@ async function runFlow() {
   if (!acct.user) { showSignin({ reason: "Sign in to run the flow against the real APIs." }); return; }
   const steps = currentFlowSteps().filter(runnable);
   if (!steps.length) { toast("Nothing in this flow can be sent for real: no step goes to an API with a catalog."); return; }
-  const keys = loadKeys(), vendors = [...new Set(steps.map(runVendorOf))];
+  const keys = loadKeys(), vendors = [...new Set(steps.filter(m => !browserStep(m)).map(runVendorOf))];
   const missing = vendors.filter(v => !vendorKeysReady(v, keys[v] || {}));
   if (missing.length) { toast(`Add your ${missing.map(v => RUN_VENDORS[v].name).join(" and ")} key to run this flow.`); showKeys(missing[0]); return; }
-  const anyLive = vendors.some(v => RUN_VENDORS[v].live && RUN_VENDORS[v].live(keys[v] || {}));
+  const anyLive = vendors.some(v => RUN_VENDORS[v].live && RUN_VENDORS[v].live(keys[v] || {})) || (steps.some(browserStep) && RUN_VENDORS.stripe.live({ pk: stripePk() }));
   if (anyLive && !flowRun.armed) { flowRun.armed = true; renderSide(); renderRunBar(); toast("A live key is set: click Run the flow again to send real requests."); setTimeout(() => { flowRun.armed = false; renderSide(); renderRunBar(); }, 5000); return; }
   flowRun.armed = false;
   if (state.mode === "edit") setMode("view");
-  Object.assign(flowRun, { on: true, stop: false, done: 0, total: steps.length, failedAt: null });
-  for (const m of steps) runLive.delete(m.id); // a fresh run: old live values must not leak into it
+  Object.assign(flowRun, { on: true, stop: false, done: 0, total: steps.length, failedAt: null, waiting: false });
+  // a fresh run: old live values must not leak into it, including from branches not showing now
+  for (const m of flowMessagesAround(steps[0])) runLive.delete(m.id);
+  csReset();
   renderRunBar();
-  for (const m of steps) {
-    if (flowRun.stop) break;
+  const done = new Set(); let lastIdx = -1;
+  // Read the steps again before each one: a live result can switch a decision, and then the run follows that branch.
+  const remaining = () => currentFlowSteps().filter(x => runnable(x) && !done.has(x.id) && FLOW.messages.indexOf(x) > lastIdx);
+  while (!flowRun.stop) {
+    const list = remaining(); if (!list.length) break;
+    const m = list[0];
+    flowRun.total = done.size + list.length;
     state.sel = m.id; render(); revealSel(); renderRunBar();
     const out = await sendStep(m.id, { quiet: true, liveOk: true });
-    flowRun.done++;
-    if (!out || out.error || out.res.status >= 400) { flowRun.failedAt = { step: m._n, why: out ? (out.error || `${out.res.status} ${out.res.statusText || ""}`.trim()) : "not sent" }; break; }
+    if (out && out.cancelled && flowRun.stop) break;
+    done.add(m.id); flowRun.done = done.size; lastIdx = FLOW.messages.indexOf(m);
+    const failed = !out || out.error || out.res.status >= 400;
+    // A failure a decision was waiting for (a decline, a failed 3DS) isn't the end: the run carries on down that branch.
+    if (failed && !(out && out.res && out.followed && out.followed.length)) { flowRun.failedAt = { step: m._n, why: out ? (out.error || `${out.res.status} ${out.res.statusText || ""}`.trim()) : "not sent" }; break; }
     renderRunBar();
     await new Promise(r => setTimeout(r, flowRun.pause));
   }
+  if (!flowRun.stop && !flowRun.failedAt) flowRun.total = flowRun.done;
   const f = flowRun.failedAt, stopped = flowRun.stop;
   flowRun.on = false; renderRunBar(); render();
   toast(f ? `Stopped at step ${f.step}: ${f.why}` : stopped ? `Stopped after ${flowRun.done} of ${flowRun.total} steps.` : `Ran ${flowRun.total} step${flowRun.total === 1 ? "" : "s"} live. Every response is real.`);
@@ -3912,7 +3961,7 @@ function renderRunBar() {
   if (!el) { el = document.createElement("div"); el.id = "runbar"; el.className = "runbar"; el.setAttribute("role", "status"); $("canvas").appendChild(el); }
   if (!flowRun.on) { el.hidden = true; el.innerHTML = ""; return; }
   el.hidden = false;
-  el.innerHTML = `<span class="runbar-dot" aria-hidden="true"></span><b>Running live</b><span>${flowRun.done} of ${flowRun.total} sent</span><button class="btn sm" type="button" data-a="flow-stop">Stop</button>`;
+  el.innerHTML = `<span class="runbar-dot" aria-hidden="true"></span><b>Running live</b><span>${flowRun.waiting ? "Waiting for the customer to pay on the checkout screen" : `${flowRun.done} of ${flowRun.total} sent`}</span><button class="btn sm" type="button" data-a="flow-stop">Stop</button>`;
 }
 
 /* ---------------- what the sidebar shows ---------------- */
@@ -3939,19 +3988,21 @@ function liveHTML(out, id) {
     body = parsed !== undefined ? `<pre class="code">${hlJSON(parsed)}</pre>` : r.body ? `<pre class="code">${esc(r.body.length > 20000 ? r.body.slice(0, 20000) + "\n…" : r.body)}</pre>` : `<p class="muted">Empty body.</p>`;
   }
   const hdrs = Object.entries(r.headers || {}), q = out.req || {}, f = out.filled || { auto: [], refs: [] };
+  const followNote = out.followed && out.followed.length ? `<p class="fh">The diagram follows this result: ${out.followed.map(x => `<b>${esc(x.o.guard || x.o.label)}</b>`).join(", ")}.</p>` : "";
+  const browserNote = out.browser ? `<p class="fh">Ran in this browser with Stripe.js and your publishable key ${esc(keyMask(out.pk || ""))}. Card details went from Stripe's iframe straight to Stripe; this page never saw them.</p>` : "";
   const filledNote = f.auto.length || f.refs.length ? `<p class="fh">Filled in from earlier live responses: ${[...f.auto.map(a => `${esc(a.field)} from step ${a.step}`), ...f.refs.map(x => `<code>${esc(x.ref)}</code>`)].filter((v, i, arr) => arr.indexOf(v) === i).join(", ")}.</p>` : "";
   let sentBody = "";
   if (q.body) { let pj; try { pj = JSON.parse(q.body); } catch (_) { pj = undefined; } sentBody = pj !== undefined ? `<pre class="code">${hlJSON(pj)}</pre>` : `<pre class="code">${esc(q.body.split("&").map(decodeURIComponent).join("\n&"))}</pre>`; }
   return `<div class="live">
     <div class="live-head"><span class="schip ${statusClass(r.status)}">${r.status} ${esc(r.statusText || "")}</span><span class="muted">${r.ms} ms · ${fmtBytes(r.bytes || 0)} · ${esc(ago(new Date(out.at).toISOString()))}</span></div>
     <div class="live-url"><b>${esc(q.method || "")}</b> ${esc(q.url || "")}</div>
-    ${filledNote}
+    ${browserNote}${followNote}${filledNote}
     ${body}
     ${id ? reuseHTML(id) : ""}
-    <details class="sent"><summary>Request sent</summary>
+    ${out.browser ? "" : `<details class="sent"><summary>Request sent</summary>
       <div class="kv">${Object.entries(q.headers || {}).map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("")}</div>
       ${sentBody || `<p class="muted">No body.</p>`}
-    </details>
+    </details>`}
     ${hdrs.length ? `<details><summary>Response headers (${hdrs.length})</summary><div class="kv">${hdrs.map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("")}</div></details>` : ""}
   </div>`;
 }
@@ -3965,7 +4016,11 @@ function runPanel(m) {
     const q = pairOf(m), out = q && runLive.get(q.id);
     return out && out.res ? `<section class="runbox"><h3>Live response <span class="badge b-live">LIVE</span></h3><p class="fh">From sending step ${q._n}. The example below is unchanged.</p>${liveHTML(out, q.id)}</section>` : "";
   }
+  const sdk = sdkOf(m);
+  if (sdk && !acct.user && !runnable(m)) return `<section class="runbox"><h3>Run on a customer screen</h3><p>Sign in, add your Stripe test keys, and this step runs on a real checkout screen with Stripe.js.</p><div class="sheet-actions"><button class="btn" type="button" data-a="signin">Sign in</button></div></section>`;
+  if (sdk && !runnable(m)) return `<section class="runbox"><h3>Run on a customer screen</h3><p>Add your Stripe publishable key (pk_test_…) and this step opens a checkout screen with Stripe's real Payment Element, in this browser.</p><div class="sheet-actions"><button class="btn" type="button" data-a="keys" data-vendor="stripe">Add publishable key</button></div></section>`;
   if (!runnable(m)) return "";
+  if (browserStep(m)) return browserPanel(m, sdk);
   const vendor = runVendorOf(m), V = RUN_VENDORS[vendor];
   if (!acct.user) return `<section class="runbox"><h3>Send for real</h3><p>Sign in to send this request to ${esc(V.name)} with your own test key and see the real response.</p><div class="sheet-actions"><button class="btn" type="button" data-a="signin">Sign in</button></div></section>`;
   const env = loadKeys()[vendor] || {}, ready = vendorKeysReady(vendor, env), live = V.live && V.live(env);
@@ -3978,7 +4033,7 @@ function runPanel(m) {
       ${flowButtonHTML()}
       <button class="btn" type="button" data-a="keys" data-vendor="${esc(vendor)}">${ready ? "API keys" : `Add ${esc(V.name)} key`}</button>
     </div>
-    <p class="fh">${ready ? `Using your ${esc(V.name)} ${esc(keyField[1].toLowerCase())} ${esc(keyMask(env[keyField[0]]))}, kept in this browser only.` : `Add your ${esc(V.name)} key to send this. It stays in this browser.`}${live ? ` <b class="warn">This is a live key: the request is real.</b>` : ""}</p>
+    <p class="fh">${ready ? `Using your ${esc(V.name)} ${esc(keyField[1].toLowerCase())} ${esc(keyMask(env[keyField[0]]))}, kept in this browser only.` : `Add your ${esc(V.name)} key to send this. It stays in this browser.`}${live ? ` <b class="warn">This is a live key: the request is real.</b>` : ""}${sdk ? ` Add a publishable key to run this on a customer screen with Stripe.js instead.` : ""}</p>
     ${liveHTML(out, m.id)}
   </section>`;
 }
@@ -3999,6 +4054,212 @@ document.addEventListener("input", e => {
   const keys = loadKeys(); keys[v] = { ...(keys[v] || {}), [e.target.dataset.k]: e.target.value.trim() };
   if (!saveKeys(keys)) toast("This browser won't store keys (storage is blocked).");
 });
+
+/* ================= Customer screen: front-end steps run with the vendor's own JS ================= */
+// Some steps happen in the customer's browser, not between servers: Stripe.js
+// mounts the Payment Element and confirmPayment() sends the card straight to
+// Stripe (and opens the 3D Secure challenge itself). With a publishable key,
+// those steps run here for real, on a "customer screen" panel over the diagram.
+// Stripe.js loads from js.stripe.com only when that panel first opens, and the
+// publishable key never leaves this browser (nothing here touches /api/run).
+//
+// A decision option can carry a rule (option.live, "field=value|other; …"):
+// when any live response matches it, the diagram switches to that branch, and
+// Run the flow carries on down it (see followLive and runFlow).
+const SDKS = {
+  "stripe.elements": { vendor: "stripe", label: "Stripe.js: show the Payment Element" },
+  "stripe.confirm": { vendor: "stripe", label: "Stripe.js: confirmPayment()" }
+};
+const STRIPE_JS = "https://js.stripe.com/v3/";
+/* Which SDK step this is. Set in Edit mode; older demos are recognised by shape (the iframe URL, or a confirm sent with a publishable key). */
+function sdkOf(m) {
+  if (!isMsg(m) || m.kind !== "request") return null;
+  if ("sdk" in m) return SDKS[m.sdk] ? m.sdk : null;
+  if (runVendorOf(m) !== "stripe") return null;
+  const path = String(m.path || ""), auth = String((m.headers || {}).Authorization || "");
+  if (/js\.stripe\.com/.test(path)) return "stripe.elements";
+  if (/^POST$/i.test(m.method || "") && /\/payment_intents\/[^/]+\/confirm$/.test(path) && /\bpk_(test|live)_/.test(auth)) return "stripe.confirm";
+  return null;
+}
+const stripePk = () => String((loadKeys().stripe || {}).pk || "").trim();
+const browserStep = m => !!sdkOf(m) && /^pk_(test|live)_/.test(stripePk());
+/* The newest live response before this step that carries a client_secret (the PaymentIntent the backend created). */
+function liveIntentBefore(m) {
+  const L = FLOW.messages;
+  for (let k = L.indexOf(m) - 1; k >= 0; k--) {
+    const q = L[k]; if (q.kind !== "request" || sdkOf(q) === "stripe.elements") continue; // that one records a masked secret
+    const b = liveJSON(q.id);
+    if (b && typeof b.client_secret === "string" && /_secret_/.test(b.client_secret)) return b;
+  }
+  return null;
+}
+/* Every message in the same flow (between dividers) as m, in every branch. */
+function flowMessagesAround(m) {
+  const L = FLOW.messages, i = Math.max(0, L.indexOf(m));
+  let a = i, b = i;
+  while (a > 0 && L[a - 1].kind !== "divider") a--;
+  while (b < L.length - 1 && L[b + 1].kind !== "divider") b++;
+  return L.slice(a, b + 1);
+}
+
+/* ---------------- following live results ---------------- */
+function liveMatch(body, rule) {
+  return String(rule || "").split(/[;\n]/).map(x => x.trim()).filter(Boolean).some(c => {
+    const i = c.indexOf("="), path = (i < 0 ? c : c.slice(0, i)).trim(), v = getPath(body, path);
+    if (i < 0) return v !== undefined && v !== null && v !== false && v !== "";
+    return v !== undefined && v !== null && typeof v !== "object" && c.slice(i + 1).split("|").map(x => x.trim()).includes(String(v));
+  });
+}
+/* Switch each decision in this step's flow whose option matches the live body. Returns the options that matched. */
+function followLive(body, m) {
+  if (!body || typeof body !== "object") return [];
+  const inFlow = new Set(flowMessagesAround(m).flatMap(x => x.alt ? pathOf(x.alt).map(p => p.d) : []));
+  const hits = [];
+  for (const d of FLOW.decisions.filter(x => inFlow.has(x.id))) {
+    const o = d.options.find(x => x.live && liveMatch(body, x.live));
+    if (o) { state.choice[d.id] = o.id; hits.push({ d, o }); }
+  }
+  return hits;
+}
+
+/* ---------------- the panel ---------------- */
+const cs = { stripe: null, pk: "", secret: "", elements: null, element: null, wait: null, paying: false, msg: "", tone: "", intent: null };
+let stripeJs = null;
+function loadStripeJs() {
+  if (window.Stripe) return Promise.resolve(window.Stripe);
+  if (stripeJs) return stripeJs;
+  stripeJs = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = STRIPE_JS; s.async = true;
+    s.onload = () => window.Stripe ? res(window.Stripe) : rej(new Error("Stripe.js loaded but didn't start."));
+    s.onerror = () => { stripeJs = null; rej(new Error("Couldn't load Stripe.js from js.stripe.com. A blocker or the network may be stopping it.")); };
+    document.head.appendChild(s);
+  });
+  return stripeJs;
+}
+const money = (amount, cur) => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: String(cur || "usd").toUpperCase() }).format(amount / 100); } catch (_) { return `${(amount / 100).toFixed(2)} ${String(cur || "").toUpperCase()}`; } };
+function csPanel() {
+  let el = $("cscreen");
+  if (el) return el;
+  el = document.createElement("section"); el.id = "cscreen"; el.className = "cscreen"; el.hidden = true;
+  el.setAttribute("aria-label", "Customer's screen");
+  el.innerHTML = `<div class="cs-bar"><span class="cs-dots" aria-hidden="true">●●●</span><span class="cs-url">shop.example/checkout</span><button class="xbtn" type="button" data-a="cs-close" aria-label="Close the customer screen">✕</button></div>
+    <div class="cs-body">
+      <div class="cs-eyebrow">Customer's screen · real Stripe.js</div>
+      <div class="cs-total" id="cs-total"></div>
+      <div id="cs-element"></div>
+      <p class="cs-msg" id="cs-msg" role="status"></p>
+      <button class="btn btn-primary" type="button" id="cs-pay" data-a="cs-pay" disabled>Pay</button>
+      <details class="cs-cards"><summary>Test cards</summary><ul>
+        <li><code>4000 0027 6000 3184</code> asks for 3D Secure: choose Complete or Fail in the test challenge</li>
+        <li><code>4242 4242 4242 4242</code> approved, no challenge</li>
+        <li><code>4000 0000 0000 9995</code> declined: insufficient funds (soft)</li>
+        <li><code>4000 0000 0000 9987</code> declined: lost card (hard)</li>
+        <li>Any future expiry, any CVC and postal code.</li></ul></details>
+    </div>`;
+  $("canvas").appendChild(el);
+  return el;
+}
+function csPaint() {
+  const el = $("cscreen"); if (!el) return;
+  const i = cs.intent, label = i && i.amount != null ? money(i.amount, i.currency) : "";
+  $("cs-total").textContent = label ? `Total ${label}` : "";
+  const pay = $("cs-pay");
+  pay.textContent = cs.paying ? "Processing…" : label ? `Pay ${label}` : "Pay";
+  pay.disabled = !cs.wait || cs.paying;
+  pay.title = cs.wait ? "" : "Pay is ready when the flow reaches Confirm payment";
+  const msg = $("cs-msg"); msg.textContent = cs.msg; msg.className = "cs-msg" + (cs.tone ? " " + cs.tone : "");
+}
+function csTeardown() {
+  try { if (cs.element) cs.element.destroy(); } catch (_) { /* already gone */ }
+  cs.element = null; cs.elements = null; cs.secret = "";
+}
+/* Show the Payment Element for this PaymentIntent (again only if it changed). */
+async function csMount(pk, intent) {
+  const el = csPanel(); el.hidden = false;
+  cs.intent = intent;
+  if (cs.element && cs.secret === intent.client_secret && cs.pk === pk) { csPaint(); return false; }
+  csTeardown();
+  cs.msg = "Loading Stripe's card form…"; cs.tone = ""; csPaint();
+  const StripeCtor = await loadStripeJs();
+  if (!cs.stripe || cs.pk !== pk) { cs.stripe = StripeCtor(pk); cs.pk = pk; }
+  cs.secret = intent.client_secret;
+  cs.elements = cs.stripe.elements({ clientSecret: intent.client_secret, appearance: { theme: isDark() ? "night" : "stripe" } });
+  cs.element = cs.elements.create("payment", { layout: "tabs" });
+  let timer;
+  const ready = new Promise((res, rej) => {
+    cs.element.on("ready", res);
+    cs.element.on("loaderror", e => rej(new Error((e && e.error && e.error.message) || "Stripe's card form didn't load. Check the publishable key is from the same account as the secret key.")));
+    timer = setTimeout(() => rej(new Error("Stripe's card form didn't load within 20 seconds.")), 20000);
+  });
+  cs.element.mount("#cs-element");
+  try { await ready; } catch (err) { csTeardown(); cs.msg = err.message; cs.tone = "err"; csPaint(); throw err; } finally { clearTimeout(timer); }
+  cs.msg = "Enter a test card. Pay opens when the flow reaches Confirm payment."; cs.tone = ""; csPaint();
+  return true;
+}
+/* Wait for the customer to press Pay; resolves with Stripe's result, or { cancelled }. */
+function csWaitPay() {
+  return new Promise(res => {
+    cs.wait = res; cs.msg = "Enter a test card and press Pay."; cs.tone = "";
+    flowRun.waiting = flowRun.on; renderRunBar(); csPaint();
+  });
+}
+function csFinish(r) { const w = cs.wait; cs.wait = null; flowRun.waiting = false; renderRunBar(); csPaint(); if (w) w(r); }
+async function csPay() {
+  if (!cs.wait || cs.paying || !cs.stripe) return;
+  cs.paying = true; cs.msg = ""; csPaint();
+  let r;
+  try { r = await cs.stripe.confirmPayment({ elements: cs.elements, confirmParams: { return_url: location.href.split("#")[0] }, redirect: "if_required" }); }
+  catch (err) { r = { error: { type: "api_connection_error", message: (err && err.message) || "Couldn't reach Stripe." } }; }
+  cs.paying = false;
+  if (r && r.error && r.error.type === "validation_error") { cs.msg = r.error.message || "Check the card details."; cs.tone = "err"; csPaint(); return; } // let them fix the form
+  const pi = r && r.paymentIntent;
+  if (pi) { cs.msg = pi.status === "succeeded" ? "Payment succeeded." : `Payment is ${String(pi.status).replace(/_/g, " ")}.`; cs.tone = pi.status === "succeeded" ? "ok" : ""; }
+  else { cs.msg = (r && r.error && r.error.message) || "The payment didn't go through."; cs.tone = "err"; }
+  csFinish(r || { error: { type: "api_error", message: "No answer from Stripe.js." } });
+}
+function csCancel(why) { if (cs.wait) { cs.msg = why; cs.tone = ""; csFinish({ cancelled: why }); } }
+function csClose() { csCancel("The customer closed the checkout screen."); csTeardown(); const el = $("cscreen"); if (el) el.hidden = true; }
+function csReset() { csCancel("Started again."); csTeardown(); cs.msg = ""; cs.tone = ""; }
+
+/* The sidebar's Send box for a step that runs on the customer screen. */
+function browserPanel(m, sdk) {
+  if (!acct.user) return `<section class="runbox"><h3>Run on a customer screen</h3><p>Sign in to run this step on a real checkout screen with Stripe.js and your own test keys.</p><div class="sheet-actions"><button class="btn" type="button" data-a="signin">Sign in</button></div></section>`;
+  const pk = stripePk(), out = runLive.get(m.id), busy = runBusy === m.id, armed = liveArmed === m.id, live = /^pk_live_/.test(pk), pay = sdk === "stripe.confirm";
+  const label = busy ? (pay ? "Waiting for Pay…" : "Opening…") : armed ? "Click again: LIVE key" : pay ? (out ? "Pay again on the customer screen" : "Pay on the customer screen") : (out ? "Open it again" : "Open the customer screen");
+  return `<section class="runbox">
+    <h3>Run on the customer screen</h3>
+    <div class="run-row">
+      <button class="btn btn-primary${live ? " danger-fill" : ""}" type="button" data-a="send" data-id="${esc(m.id)}"${busy || flowRun.on ? " disabled" : ""}>${label}</button>
+      ${flowButtonHTML()}
+      <button class="btn" type="button" data-a="keys" data-vendor="stripe">API keys</button>
+    </div>
+    <p class="fh">${pay ? "Runs <code>stripe.confirmPayment()</code>" : "Mounts Stripe's real Payment Element"} in this browser with your publishable key ${esc(keyMask(pk))}. Card details go from Stripe's iframe straight to Stripe; Sequence Demo's server never sees them.${live ? ` <b class="warn">This is a live key: a payment would be real.</b>` : ""}</p>
+    ${liveHTML(out, m.id)}
+  </section>`;
+}
+/* One SDK step, run here. Returns a live result shaped like the relay's, so the sidebar and diagram show it the same way. */
+async function runBrowserStep(m, intent) {
+  const sdk = sdkOf(m), pk = stripePk(), t0 = Date.now();
+  const res = (status, statusText, body) => { const text = JSON.stringify(body); return { status, statusText, ms: Date.now() - t0, bytes: text.length, headers: {}, bodyType: "text", contentType: "application/json", body: text }; };
+  const secretShown = s => String(s).replace(/(_secret_).+$/, "$1••••");
+  let out;
+  try {
+    await csMount(pk, intent);
+    if (sdk === "stripe.elements") {
+      out = { res: res(200, "Mounted", { mounted: "payment", payment_intent: intent.id, client_secret: secretShown(intent.client_secret), frame_origin: "https://js.stripe.com" }),
+        req: { method: "Stripe.js", url: `stripe.elements({ clientSecret }).create("payment").mount("#payment-element")` } };
+    } else {
+      const r = await csWaitPay();
+      if (r.cancelled) out = { error: r.cancelled, cancelled: true };
+      else if (r.error) out = { res: res(r.error.type === "card_error" || /authentication/.test(r.error.code || "") ? 402 : 400, r.error.code || r.error.type || "Error", { error: r.error }) };
+      else out = { res: res(200, "OK", r.paymentIntent) };
+      out.req = { method: "Stripe.js", url: `stripe.confirmPayment({ elements, redirect: "if_required" })` };
+    }
+  } catch (err) { out = { error: (err && err.message) || String(err) }; }
+  out.browser = true; out.pk = pk;
+  return out;
+}
 
 /* ================= Boot ================= */
 rebuild();

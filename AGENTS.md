@@ -67,6 +67,20 @@ card payment with 3D Secure, an issuer decision and a refund.
   runnable steps of the current flow (dividers split flows) in order, skips
   the rest, and stops at the first error. The live panel's "Request sent" shows
   what went, with keys masked (`maskHeaders`).
+  **The customer screen** (front-end steps, Stripe first): a step with
+  `sdk: "stripe.elements"` or `"stripe.confirm"` (Edit mode: "Customer
+  screen") runs **in the browser** with real Stripe.js once the user adds a
+  publishable key. It mounts the Payment Element with the client_secret from
+  the newest live response before it, and waits for the customer to press Pay,
+  then runs `confirmPayment({ redirect: "if_required" })`, where Stripe.js
+  opens the real 3DS challenge itself. Nothing in it touches `/api/run`.
+  **Decision options can follow live results** (`option.live`,
+  `field=value|other; …`, checked by `followLive` against every live JSON
+  response, only for decisions in that step's own flow). Run the flow re-reads
+  its steps after each one, so it continues down the branch that really
+  happened, and a failure that a rule matched (a decline, a failed 3DS) doesn't
+  stop it. Another vendor's front-end SDK means an `SDKS` entry, its loader and
+  a mount/confirm adapter like `runBrowserStep`.
   `RUN_TEST_HOST` lets tests reach one local fake vendor; never set it on the box.
   **The private-address check is a soft second line** (droplet agent,
   2026-11-29): `checkTarget` resolves the name, then `fetch` resolves it again,
@@ -79,7 +93,10 @@ card payment with 3D Secure, an issuer decision and a refund.
 - **Comments exist only inside claude.ai** (the Artifact `comments`
   capability via `window.claude`). On the droplet `window.claude` is absent
   and the comment buttons hide themselves. Never assume it exists.
-- Nothing loads from a CDN except Google Fonts (Geist), with system fallbacks.
+- Nothing loads from a CDN except Google Fonts (Geist), with system fallbacks,
+  and **Stripe.js from js.stripe.com** (Stripe requires that origin), injected
+  only when a customer screen first opens. Tests define a fake `window.Stripe`,
+  so `loadStripeJs()` never fetches.
 
 ## API catalogs (the endpoint picker)
 
@@ -125,12 +142,12 @@ card payment with 3D Secure, an issuer decision and a refund.
 ## Tests
 
 `npm test` builds, then runs four suites: `tests/editor.test.js` (the page in
-jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections; 131 checks),
+jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings; 137 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
 the real magic link; 39), `tests/run.test.mjs` (the relay against a local fake
 vendor; 23) and `tests/client.test.mjs` (the real page against a
 real server, as several people: sign-in, home, autosave, conflicts, sharing,
-gallery, Send, Run the flow; 82). The server suites take an OS-assigned free port each run. Run it before calling anything
+gallery, Send, Run the flow, the customer screen with a fake Stripe.js; 102). The server suites take an OS-assigned free port each run. Run it before calling anything
 done, and against `out/index.html` after a build change
 (`node tests/editor.test.js out/index.html`). Change a check only when the
 example or the behaviour deliberately changed, and say so in the commit.

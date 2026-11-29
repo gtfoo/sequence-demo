@@ -23,6 +23,11 @@ Interactive sequence diagrams for presales demos.
   see the live response (JSON, or an audio player). Keys stay in your browser.
   **Run the flow live** sends every such step in order, passing real ids from
   each response into the next (or use `{{step.field}}` references).
+- **Customer screen:** add a Stripe publishable key and the frontend's steps run
+  for real in your browser: Stripe's Payment Element appears on a checkout
+  panel, you pay with a test card, Stripe.js runs the real 3D Secure challenge,
+  and the diagram switches to the branch that actually happened (authenticated
+  or failed, approved, soft or hard decline).
 - **Accounts and sharing (optional):** sign in with an emailed link or a
   passkey to save demos to your account. Share a demo by link (view only),
   publish it to the public gallery, or invite someone by email to view or edit

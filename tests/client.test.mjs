@@ -26,6 +26,7 @@ const upstream = http.createServer((req, res) => { let body = ""; req.on("data",
   if (req.url.startsWith("/audio")) { res.writeHead(200, { "content-type": "audio/mpeg" }); res.end(AUDIO); return; }
   if (req.url === "/v1/things" && req.method === "POST") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ id: "thing_live_1", secret: "thing_live_1_secret_x", status: "new" })); return; }
   if (/^\/v1\/things\/[^/]+(\/confirm)?$/.test(req.url)) { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ id: req.url.split("/")[3], status: req.url.endsWith("/confirm") ? "confirmed" : "new" })); return; }
+  if (req.url === "/v1/intents" && req.method === "POST") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ id: "pi_live_7", object: "payment_intent", amount: 1500, currency: "usd", status: "requires_payment_method", client_secret: "pi_live_7_secret_w" })); return; }
   if (req.url === "/v1/fail") { res.writeHead(402, { "content-type": "application/json" }); res.end(JSON.stringify({ error: { code: "card_declined" } })); return; }
   res.writeHead(201, { "content-type": "application/json", "request-id": "req_live_1" }); res.end(JSON.stringify({ id: "ch_live_123", object: "charge", received: body }));
 }); });
@@ -224,6 +225,72 @@ try {
   ok(/Filled in from earlier live responses: (id|secret) from step \d+/.test(p.d.getElementById("side").textContent.replace(/\s+/g, " ")), "a filled-in step says where its values came from");
   click(p, p.d.querySelector('#bodyG [data-msg="tvc"] .hit'));
   ok(/\{\{tvc\.id\}\}/.test(p.d.getElementById("side").textContent) && /thing_live_1/.test(p.d.getElementById("side").textContent), "a live response lists its values as {{references}} for later steps");
+
+  // the customer screen: Stripe.js steps run in this browser (a fake Stripe.js here, so no test calls Stripe)
+  p.E("state.mode = 'view'; state.sel = 'e1'; render()");
+  ok(/Add your Stripe publishable key/.test(p.d.getElementById("side").textContent) && btn(p, /^Add publishable key$/), "without a publishable key, the Payment Element step offers to add one");
+  click(p, btn(p, /^Add publishable key$/));
+  ok(await until(() => p.d.getElementById("key-stripe-pk")), "the API keys dialog has a Stripe publishable key field");
+  { const k = p.d.getElementById("key-stripe-pk"); k.value = "pk_test_PUBLIC_77"; k.dispatchEvent(new p.w.Event("input", { bubbles: true })); }
+  p.E("closeModal(true)");
+  p.E(`(() => { window.__cs = { calls: [], result: null };
+    window.Stripe = pk => { __cs.calls.push(["Stripe", pk]); return {
+      elements: o => { __cs.calls.push(["elements", o.clientSecret]); return { create: t => ({
+        on: (n, f) => { if (n === "ready") setTimeout(f, 5); },
+        mount: sel => { __cs.calls.push(["mount", t, sel]); document.querySelector(sel).innerHTML = '<iframe title="Secure payment input frame"></iframe>'; },
+        destroy: () => __cs.calls.push(["destroy"]) }) }; },
+      confirmPayment: async o => { __cs.calls.push(["confirm", o.redirect, !!o.elements]); return __cs.result; } }; };
+    runLive.set("m2", { res: { status: 200, statusText: "OK", ms: 1, bytes: 9, headers: {}, bodyType: "text", contentType: "application/json",
+      body: JSON.stringify({ id: "pi_live_9", object: "payment_intent", amount: 4999, currency: "usd", status: "requires_payment_method", client_secret: "pi_live_9_secret_abc" }) }, at: Date.now(), req: {}, filled: { auto: [], refs: [] } });
+    state.choice = {}; render(); })()`);
+  ok(p.E("browserStep(byId.e1)") && p.E("browserStep(byId.c1)") && !p.E("browserStep(byId.m2)"), "with the key, the frontend's Stripe.js steps run in the browser and the backend's still go through the API");
+  const relayBefore = upLog.length;
+  click(p, btn(p, /^Open the customer screen$/));
+  ok(await until(() => p.E("runLive.get('e1') && runLive.get('e1').res && runLive.get('e1').res.status") === 200), "Open the customer screen mounts the Payment Element");
+  ok(p.E("JSON.stringify(__cs.calls.slice(0, 3))") === JSON.stringify([["Stripe", "pk_test_PUBLIC_77"], ["elements", "pi_live_9_secret_abc"], ["mount", "payment", "#cs-element"]]), "with your publishable key and the client_secret from the live Create PaymentIntent");
+  ok(!p.d.getElementById("cscreen").hidden && p.d.querySelector("#cs-element iframe") && /Total \$49\.99/.test(p.d.getElementById("cs-total").textContent) && p.d.getElementById("cs-pay").disabled, "the customer screen shows the card form and the live amount, with Pay waiting for the confirm step");
+  ok(/Ran in this browser with Stripe\.js/.test(p.d.getElementById("side").textContent) && !/pi_live_9_secret_abc/.test(p.d.getElementById("side").textContent), "the step's result says it ran in the browser, and masks the client secret");
+  click(p, p.d.querySelector('#bodyG [data-msg="c1"] .hit'));
+  click(p, btn(p, /^Pay on the customer screen$/));
+  ok(await until(() => !p.d.getElementById("cs-pay").disabled && /Pay \$49\.99/.test(p.d.getElementById("cs-pay").textContent)), "Confirm payment waits for the customer to press Pay");
+  p.E(`__cs.result = { error: { type: "validation_error", message: "Your card number is incomplete." } }`);
+  click(p, p.d.getElementById("cs-pay"));
+  ok(await until(() => /incomplete/.test(p.d.getElementById("cs-msg").textContent)) && p.E("runBusy") === "c1" && !p.E("runLive.has('c1')"), "an incomplete card form shows Stripe's message and keeps waiting");
+  p.E(`__cs.result = { error: { type: "card_error", code: "payment_intent_authentication_failure", message: "We are unable to authenticate your payment method." } }`);
+  click(p, p.d.getElementById("cs-pay"));
+  ok(await until(() => p.E("runLive.get('c1') && runLive.get('c1').res && runLive.get('c1').res.status") === 402), "a failed 3D Secure challenge comes back as the step's live result");
+  ok(p.E("state.choice['3ds']") === "failed" && /follows this result/.test(p.d.getElementById("side").textContent), "and the diagram switches to the 3DS failed branch");
+  ok(upLog.length === relayBefore && p.E("__cs.calls.some(c => c[0] === 'confirm' && c[1] === 'if_required' && c[2])"), "confirmPayment() ran with the Payment Element, and nothing went through the relay");
+  p.E(`__cs.result = { paymentIntent: { id: "pi_live_9", object: "payment_intent", status: "succeeded", amount: 4999, currency: "usd" } }`);
+  click(p, btn(p, /^Pay again on the customer screen$/));
+  await until(() => !p.d.getElementById("cs-pay").disabled);
+  click(p, p.d.getElementById("cs-pay"));
+  ok(await until(() => p.E("state.choice['3ds']") === "authenticated" && p.E("state.choice.auth") === "approved"), "a successful payment switches to Authenticated, then Approved");
+  ok(/Payment succeeded/.test(p.d.getElementById("cs-msg").textContent), "and the customer screen says so");
+  click(p, p.d.querySelector("#cscreen [data-a=cs-close]"));
+  ok(p.d.getElementById("cscreen").hidden, "the customer screen closes");
+  // Run the flow through the customer screen, following the branch the live result picks
+  p.E(`(() => {
+    FLOW.decisions.push({ id: "tvdec", question: "Paid?", options: [{ id: "tvyes", label: "Paid", guard: "paid", tone: "ok", desc: "", live: "status=succeeded" }, { id: "tvnoo", label: "Declined", guard: "declined", tone: "bad", desc: "", live: "error.code=card_declined" }] });
+    FLOW.messages.push({ id: "tvdiv", kind: "divider", title: "Checkout test" },
+      { id: "tvi", section: "Pay", kind: "request", from: "backend", to: "tv", title: "Create intent", method: "POST", path: "/v1/intents", format: "form", body: [["amount", "1500"]] },
+      { id: "tvir", section: "Pay", kind: "response", from: "tv", to: "backend", title: "Intent", status: "200 OK", pair: "tvi", format: "json", body: { id: "pi_ex_1", client_secret: "pi_ex_1_secret_q" } },
+      { id: "tvm", section: "Pay", kind: "request", from: "frontend", to: "stripe", title: "Show card form", method: "GET", path: "https://js.stripe.com/v3/x", sdk: "stripe.elements", format: "none" },
+      { id: "tvp", section: "Pay", kind: "request", from: "frontend", to: "stripe", title: "Pay", method: "POST", path: "/v1/payment_intents/pi_ex_1/confirm", sdk: "stripe.confirm", format: "none" },
+      { id: "tvok", section: "Done", alt: { d: "tvdec", o: "tvyes" }, kind: "request", from: "backend", to: "tv", title: "Fulfil", method: "GET", path: "/v1/things/fulfil", format: "none" },
+      { id: "tvno", section: "Done", alt: { d: "tvdec", o: "tvnoo" }, kind: "request", from: "backend", to: "tv", title: "Note the decline", method: "GET", path: "/v1/things/declined", format: "none" });
+    __cs.calls = []; __cs.result = { error: { type: "card_error", code: "card_declined", decline_code: "insufficient_funds", message: "Your card has insufficient funds." } };
+    flowRun.pause = 0; state.choice.tvdec = "tvyes"; commit(); state.sel = "tvi"; render(); })()`);
+  const runStart = upLog.length;
+  click(p, btn(p, /^Run the flow live$/));
+  ok(await until(() => p.E("flowRun.waiting") && /Waiting for the customer/.test(p.d.getElementById("runbar").textContent)), "the run pauses at the confirm step and says it's waiting for the customer");
+  ok(p.E("JSON.stringify(__cs.calls.find(c => c[0] === 'elements'))") === JSON.stringify(["elements", "pi_live_7_secret_w"]), "the card form uses the client_secret this run just created");
+  click(p, p.d.getElementById("cs-pay"));
+  ok(await until(() => !p.E("flowRun.on"), 8000) && /Ran 4 steps live/.test(p.d.getElementById("toastMsg").textContent), "after Pay the run carries on to the end");
+  { const urls = upLog.slice(runStart).map(r => `${r.method} ${r.url}`).join(" | ");
+    ok(urls === "POST /v1/intents | GET /v1/things/declined", `a decline doesn't stop the run: it follows the Declined branch (${urls})`); }
+  ok(p.E("state.choice.tvdec") === "tvnoo" && p.E("runLive.get('tvp').res.status") === 402, "the diagram shows the branch that really happened");
+  p.E("csClose(); FLOW.decisions = FLOW.decisions.filter(d => d.id !== 'tvdec')");
   p.E("state.sel = null; state.mode = 'edit'; FLOW.messages = FLOW.messages.filter(m => !/^tv|^dvt$/.test(m.id)); FLOW.participants = FLOW.participants.filter(x => x.id !== 'tv'); commit(); render()");
   await until(() => !p.E("acct.dirty") && !p.E("acct.saving"));
 

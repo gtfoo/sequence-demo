@@ -448,6 +448,7 @@ async function catalogTests() {
     click(d.querySelector('#bodyG [data-act="fold"][data-k="flow:dv1"]'));
     ok(E("VIS.filter(m => m._flowKey === 'flow:dv1').length") === 0 && E("VIS.includes(byId.dv2)") && E("VIS.includes(byId.r1)"), "collapsing a flow hides everything up to the next divider, and only that");
     ok(/Show \d+ hidden/.test(d.querySelector('#bodyG [data-msg="dv1"]').textContent) && E("VIS.length") < before, "the divider says what's hidden");
+    { const g = d.querySelector('#bodyG .fold-flow'); ok(g && g.querySelector("rect.ff-bg") && g.querySelector("text.ff-t") && !g.querySelector(".sw-bg"), "the flow button has its own styles (not the decision switch's, which only work inside a switch)"); }
     ok(E("state.sel") === null, "a selection inside the collapsed flow is cleared");
     click(d.querySelector('#bodyG [data-act="fold"][data-k="flow:dv1"]'));
     ok(E("VIS.length") === before, "and it expands again"); }

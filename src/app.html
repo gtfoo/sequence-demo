@@ -166,6 +166,9 @@ button { font: inherit; color: inherit; }
 .fold-t, .fold-row, .fold-flow { cursor: pointer; }
 .fold-t path, .fold-chev { fill: none; stroke: var(--fg-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fold-btn { fill: var(--panel); stroke: var(--line-2); }
+.ff-bg { fill: var(--panel); stroke: var(--line-2); }
+.fold-flow:hover .ff-bg, .fold-flow:focus-visible .ff-bg { fill: var(--sel); stroke: var(--muted); }
+.ff-t { font: 600 11.5px var(--sans); fill: var(--fg-2); }
 .fold-t:hover .fold-btn, .fold-t:focus-visible .fold-btn { stroke: var(--muted); fill: var(--sel); }
 .fold-t:hover path, .fold-flow:hover .fold-chev { stroke: var(--fg); }
 .fold-bg { fill: var(--panel); stroke: var(--line-2); stroke-dasharray: 3 3; }
@@ -1470,11 +1473,12 @@ function renderCanvas() {
         <text class="div-k" x="16" y="${m._top + 27}">Flow ${m._flow}</text>
         <text class="div-t${edit ? " ed" : ""}" x="16" y="${m._top + 48}"${ed("title:" + m.id)}>${esc(m.title)}</text>
         ${m.note ? `<text class="div-n" x="${16 + Math.min(m.title.length * 9.4 + 24, 420)}" y="${m._top + 48}">${esc(m.note.length > 110 ? m.note.slice(0, 108) + "…" : m.note)}</text>` : ""}
-        ${m._count ? (() => { const fo = state.folded.has("flow:" + m.id), t = fo ? `Show ${m._count} hidden` : "Collapse", w = t.length * 6.8 + 34, x = Math.min(W, FLOW.participants.length * LANE + G) - w - 14;
+        ${m._count ? (() => { const fo = state.folded.has("flow:" + m.id), t = fo ? `Show ${m._count} hidden steps` : "Collapse flow", w = t.length * 6.6 + 40, x = Math.min(W, FLOW.participants.length * LANE + G) - w - 14;
           return `<g class="fold-flow" data-act="fold" data-k="flow:${esc(m.id)}" role="button" tabindex="0" aria-expanded="${!fo}" aria-label="${fo ? "Expand" : "Collapse"} flow ${esc(m.title)}">
-            <rect class="sw-bg" x="${x}" y="${m._top + 22}" width="${w}" height="24" rx="12"/>
-            <path class="fold-chev" d="${fo ? `M${x + 12} ${m._top + 29} l4 5 l-4 5` : `M${x + 10} ${m._top + 31} l4 4 l4 -4`}"/>
-            <text class="sw-t" x="${x + 26}" y="${m._top + 38}">${t}</text></g>`; })() : ""}
+            <title>${fo ? "Show this flow's steps" : "Hide this flow's steps"}</title>
+            <rect class="ff-bg" x="${x}" y="${m._top + 21}" width="${w}" height="26" rx="13"/>
+            <path class="fold-chev" d="${fo ? `M${x + 14} ${m._top + 29} l5 5 l-5 5` : `M${x + 12} ${m._top + 31} l5 5 l5 -5`}"/>
+            <text class="ff-t" x="${x + 30}" y="${m._top + 38}">${t}</text></g>`; })() : ""}
       </g>`;
       return;
     }

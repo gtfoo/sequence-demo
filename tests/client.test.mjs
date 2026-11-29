@@ -394,7 +394,7 @@ try {
   p.E("closeModal(true)");
   // templates, and voice agents on the customer screen (fake WebRTC and a fake ElevenLabs SDK: no test calls a vendor)
   click(p, btn(p, /\+ New demo/));
-  ok(await until(() => /Start from/.test(modalText(p)) && p.d.querySelectorAll("[data-a=new-from]").length === 4), "New demo offers a blank demo or a template");
+  ok(await until(() => /Start from/.test(modalText(p)) && p.d.querySelectorAll("[data-a=new-from]").length === p.E("TEMPLATES.length") && p.E("TEMPLATES.length") === 8), "New demo offers a blank demo or a template for each API");
   click(p, p.d.querySelector('[data-a=new-from][data-t=openai]'));
   ok(await until(() => p.E("acct.demo && acct.demo.title") === "Voice agent with OpenAI Realtime" && !p.E("home.on")), "a template becomes a new demo in your account");
   ok(p.E("sdkOf(byId.q3)") === "openai.realtime" && p.E("browserStep(byId.q3)") && p.E("runnable(byId.q2)"), "its server step goes through the API and its call runs in the browser");

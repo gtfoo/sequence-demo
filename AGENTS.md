@@ -63,7 +63,11 @@ card payment with 3D Secure, an issuer decision and a refund.
   **Values pass between steps** two ways (`fillMap`, `fillText`): an id or
   secret from an earlier step's *example* response that appears in a later step
   is swapped for the same field of that step's *live* response, and
-  `{{<step id>.<field.path>}}` places one explicitly. **Run the flow** sends the
+  `{{<step id>.<field.path>}}` places one explicitly. A path may pick a list
+  item by a field (`content[type=tool_use].id`), and a JSON body value that is
+  exactly one reference takes an object or list whole (`{{c1.content}}`: the
+  Claude template sends the assistant turn back as it came, thinking blocks
+  included). **Run the flow** sends the
   runnable steps of the current flow (dividers split flows) in order, skips
   the rest, and stops at the first error. The live panel's "Request sent" shows
   what went, with keys masked (`maskHeaders`).
@@ -81,8 +85,13 @@ card payment with 3D Secure, an issuer decision and a refund.
     `signed_url` (or `token`) from a live get-signed-url step.
   Voice steps end on Hang up and record the transcript as the step's result.
   Live results are cleared when another demo opens (`setDemo`): step ids
-  repeat across demos. **New demo** offers templates (`TEMPLATES`): blank,
-  the Stripe payment, and an OpenAI and an ElevenLabs voice agent.
+  repeat across demos. **New demo** offers templates (`TEMPLATES`), one per
+  API: blank, Stripe payment, OpenAI and ElevenLabs voice agents, a Claude
+  support assistant with a tool round trip (`claude-opus-5-5`; no forced
+  `tool_choice`, which that model rejects), Twilio SMS (test credentials) and
+  Verify, Alpaca paper trading, and CyberSource Microform (illustrative: no
+  `RUN_VENDORS` entry until signing exists). Their decisions carry live
+  rules, so a live run follows what really happened.
   **Decision options can follow live results** (`option.live`,
   `field=value|other; …`, checked by `followLive` against every live JSON
   response, only for decisions in that step's own flow). Run the flow re-reads
@@ -156,7 +165,7 @@ card payment with 3D Secure, an issuer decision and a refund.
 ## Tests
 
 `npm test` builds, then runs four suites: `tests/editor.test.js` (the page in
-jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates; 141 checks),
+jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates for every API; 157 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
 the real magic link; 39), `tests/run.test.mjs` (the relay against a local fake
 vendor; 23) and `tests/client.test.mjs` (the real page against a

@@ -391,6 +391,31 @@ async function catalogTests() {
   ok(E("(() => { const m = byId.q3; delete m.sdk; return sdkOf(m); })()") === "openai.realtime", "an older OpenAI POST /v1/realtime/calls step is recognised without the setting");
   ok(/short-lived key/.test(E("SDKS['openai.realtime'].context(byId.q3).error")), "a call without its client secret says which step to send first");
 
+  // the per-API templates
+  for (const t of E("TEMPLATES.map(t => t.id)")) {
+    E(`FLOW = normalizeFlow(TEMPLATES.find(t => t.id === "${t}").data()); state.choice = {}; commit(); render()`);
+    const unpaired = E("FLOW.messages.filter(m => m.kind === 'response' && !m.pair).length"), dangling = E("FLOW.messages.filter(m => m.alt && !decById(m.alt.d)).length");
+    const runs = E("FLOW.messages.filter(runnable).map(m => m.id).join()");
+    ok(unpaired === 0 && dangling === 0 && (t === "blank" || E("VIS.length") > 3), `template ${t} loads: every response paired, every branch has its decision (runnable: ${runs || "none"})`);
+  }
+  E("FLOW = normalizeFlow(claudeTemplate()); state.choice = {}; commit(); render()");
+  ok(E("['c1','c2'].every(id => runnable(byId[id])) && !runnable(byId.o1)"), "Claude: both Messages calls can be sent; the order lookup is your own system");
+  E(`runLive.set("c1", { res: { status: 200, bodyType: "text", body: JSON.stringify({ stop_reason: "tool_use", content: [{ type: "thinking", thinking: "", signature: "sig1" }, { type: "tool_use", id: "toolu_LIVE_9", name: "get_order_status", input: { order_id: "ord_8812" } }] }) } });
+    localStorage.setItem("sequence-demo:keys:v1", JSON.stringify({ anthropic: { key: "sk-ant-test" } }))`);
+  { const b = E("JSON.stringify(buildRun(byId.c2))"), r = JSON.parse(b), body = r.req && JSON.parse(r.req.body);
+    ok(body && body.messages[1].content.length === 2 && body.messages[1].content[0].signature === "sig1" && body.messages[1].content[1].id === "toolu_LIVE_9", "the assistant turn goes back whole from the live response, thinking block included ({{c1.content}})");
+    ok(body && body.messages[2].content[0].tool_use_id === "toolu_LIVE_9", "and the tool result finds the tool call by type ({{c1.content[type=tool_use].id}})");
+    ok(r.req && r.req.headers["anthropic-version"] === "2023-06-01" && r.req.headers["x-api-key"] === "sk-ant-test" && r.req.url === "https://api.anthropic.com/v1/messages", "with the version header and your key"); }
+  ok(E("followLive({ stop_reason: 'end_turn' }, byId.c1).map(h => h.o.id).join()") === "direct", "an answer without a tool switches to Answers directly");
+  E("runLive.clear(); localStorage.removeItem('sequence-demo:keys:v1')");
+  E("FLOW = normalizeFlow(alpacaTemplate()); commit(); render(); localStorage.setItem('sequence-demo:keys:v1', JSON.stringify({ alpaca: { keyId: 'PKX', secret: 'S' } }))");
+  ok(E("buildRun(byId.a2).req.url") === "https://data.alpaca.markets/v2/stocks/AAPL/quotes/latest" && E("buildRun(byId.a3).req.url") === "https://paper-api.alpaca.markets/v2/orders", "Alpaca: the quote goes to the market-data host, the order to the paper host");
+  E("FLOW = normalizeFlow(twilioTemplate()); commit(); render(); localStorage.setItem('sequence-demo:keys:v1', JSON.stringify({ twilio: { sid: 'AC' + 'a'.repeat(32), token: 't' } }))");
+  ok(E("buildRun(byId.t1).req.url") === "https://api.twilio.com/2010-04-01/Accounts/AC" + "a".repeat(32) + "/Messages.json" && /Fill in \{ServiceSid\}/.test(E("buildRun(byId.v3).error")), "Twilio: the SMS fills in your Account SID; Verify asks for your service id");
+  E("FLOW = normalizeFlow(cybersourceTemplate()); commit(); render()");
+  ok(E("FLOW.messages.filter(runnable).length") === 0, "CyberSource is illustrative until signing exists: nothing offers Send");
+  E("localStorage.removeItem('sequence-demo:keys:v1')");
+
   // start a new section at a step
   E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; commit(); render()");
   { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y"));

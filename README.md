@@ -31,6 +31,11 @@ Interactive sequence diagrams for presales demos.
   the **OpenAI Realtime** and **ElevenLabs** templates (New demo → Start from)
   get a short-lived credential on the server, then open a real call from your
   browser, with a live transcript on the customer screen.
+- **Templates for every API:** New demo → Start from offers a working flow for
+  each catalog: Stripe card payment, OpenAI and ElevenLabs voice agents, a
+  Claude support assistant that calls a tool, Twilio SMS and phone
+  verification, Alpaca paper trading, and CyberSource Microform (diagram only
+  for now).
 - **Accounts and sharing (optional):** sign in with an emailed link or a
   passkey to save demos to your account. Share a demo by link (view only),
   publish it to the public gallery, or invite someone by email to view or edit

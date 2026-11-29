@@ -440,7 +440,7 @@ body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transpa
 .cs-l.user b { color: var(--c-blue); }
 .cs-l.agent b { color: var(--c-violet); }
 .cs-l.error { color: var(--c-red); }
-.tpl-list { display: grid; gap: 8px; margin-top: 12px; }
+.tpl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 12px; }
 .tpl { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; }
 .tpl:hover, .tpl:focus-visible { border-color: var(--line-2); background: var(--sel); }
 .tpl span { color: var(--muted); font-size: 12.5px; }
@@ -3453,16 +3453,204 @@ const conversation = await Conversation.startSession({
     summary: oa ? "A caller talks to a voice agent in the browser. The server mints a short-lived key with the real API key; the browser opens a WebRTC call straight to OpenAI." : "A caller talks to an ElevenLabs agent in the browser. The server gets a signed URL with the real API key; the browser opens the conversation with the ElevenLabs SDK.",
     groups: [{ id: "app", label: "Your app" }], decisions: [], participants, messages, settings: { autoResponse: true } };
 }
+/* Shared participants for the server-side templates: a person, their app, your server, and the vendor. */
+function tplParticipants(vendor, name, sub, extra = []) {
+  return [
+    { id: "customer", name: "Customer", sub: "A person", color: "slate", checklist: [] },
+    { id: "frontend", name: "Web app", sub: "Browser", color: "blue", group: "app", checklist: [] },
+    { id: "backend", name: "Your server", sub: "API key lives here", color: "teal", group: "app", checklist: ["Holds the API key", "Calls the vendor server to server"] },
+    ...extra,
+    { id: vendor, name, sub, color: "violet", api: vendor, checklist: [] }
+  ];
+}
+const tplFlow = (title, summary, participants, messages, decisions = []) => ({ version: 1, title, summary, groups: [{ id: "app", label: "Your app" }], decisions, participants, messages, settings: { autoResponse: true } });
+
+/* Claude: a support assistant that calls a tool, with the tool result sent back. */
+function claudeTemplate() {
+  const MODEL = "claude-opus-5-5";
+  const tools = [{ name: "get_order_status", description: "Look up an order's shipping status by its id, for example ord_8812. Use it before answering any question about an order.", strict: true,
+    input_schema: { type: "object", properties: { order_id: { type: "string", description: "The order id, like ord_8812" } }, required: ["order_id"], additionalProperties: false } }];
+  const system = "You are the support assistant for Acme Shop. When a customer asks about an order, call get_order_status first, then answer in one or two friendly sentences.";
+  const question = "Hi, where is my order ord_8812?";
+  const H = { "x-api-key": "sk-ant-api03-…", "anthropic-version": "2023-06-01", "Content-Type": "application/json" };
+  const TOOL = { d: "claude", o: "tool" }, DIRECT = { d: "claude", o: "direct" };
+  const TOOL_USE = { type: "tool_use", id: "toolu_01A09q90qw90lq917835lq9", name: "get_order_status", input: { order_id: "ord_8812" } };
+  const ORDER = { order_id: "ord_8812", status: "shipped", carrier: "UPS", tracking: "1Z999AA10123456784", eta: "2026-12-02" };
+  return tplFlow("Support assistant with Claude", "A customer asks about an order. Your server asks Claude, Claude calls your order-lookup tool, your server runs it and sends the result back, and Claude answers.",
+    tplParticipants("anthropic", "Claude", "Messages API", [{ id: "orders", name: "Order system", sub: "Your database", color: "amber", group: "app", checklist: [] }]), [
+    { id: "u1", section: "Question", kind: "async", ui: true, from: "customer", to: "frontend", title: "Ask about an order", method: "User action", path: "types into the chat", ep: "types a question", format: "fields", body: [["Message", question]] },
+    { id: "q1", section: "Question", kind: "request", from: "frontend", to: "backend", title: "Send the chat message", method: "POST", path: "/api/chat", pair: "r1", headers: { "Content-Type": "application/json" }, body: { message: question },
+      note: "The browser talks to your server, never to Claude directly: the API key stays on the server." },
+    { id: "c1", section: "Claude", kind: "request", from: "backend", to: "anthropic", title: "Ask Claude, with a tool", method: "POST", path: "/v1/messages", pair: "c1r", headers: H,
+      body: { model: MODEL, max_tokens: 16000, system, tools, messages: [{ role: "user", content: question }] },
+      code: `const response = await client.messages.create({
+  model: "${MODEL}",
+  max_tokens: 16000,
+  system,
+  tools: [getOrderStatusTool],
+  messages: [{ role: "user", content: message }],
+});`,
+      note: "Your server describes the tools it can run. Claude decides whether it needs one; here it should ask for get_order_status." },
+    { id: "c1r", section: "Claude", kind: "response", from: "anthropic", to: "backend", title: "Claude asks for the tool", status: "200 OK", path: "Message · stop_reason tool_use", pair: "c1", headers: { "Content-Type": "application/json" },
+      body: { id: "msg_01XFDUDYJgAACzvnptvVoYEL", type: "message", role: "assistant", model: MODEL, stop_reason: "tool_use", content: [TOOL_USE], usage: { input_tokens: 412, output_tokens: 61 } },
+      note: "stop_reason tool_use means Claude wants your server to run the tool and send back the result." },
+    { id: "o1", section: "Tool", alt: TOOL, kind: "request", from: "backend", to: "orders", title: "Run get_order_status", method: "GET", path: "/orders/ord_8812", pair: "o1r", format: "none",
+      note: "Your own code runs the tool: Claude never touches your database." },
+    { id: "o1r", section: "Tool", alt: TOOL, kind: "response", from: "orders", to: "backend", title: "Order found", status: "200 OK", path: "order", pair: "o1", body: ORDER },
+    { id: "c2", section: "Tool", alt: TOOL, kind: "request", from: "backend", to: "anthropic", title: "Send the tool result", method: "POST", path: "/v1/messages", pair: "c2r", headers: H,
+      body: { model: MODEL, max_tokens: 16000, system, tools, messages: [
+        { role: "user", content: question },
+        { role: "assistant", content: "{{c1.content}}" },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: "{{c1.content[type=tool_use].id}}", content: JSON.stringify(ORDER) }] }] },
+      code: `messages.push({ role: "assistant", content: response.content });
+messages.push({ role: "user", content: [
+  { type: "tool_result", tool_use_id: toolUse.id, content: JSON.stringify(order) },
+]});
+const answer = await client.messages.create({ model, max_tokens: 16000, system, tools, messages });`,
+      note: "The assistant's turn goes back exactly as Claude sent it ({{c1.content}}), followed by the tool's result for that tool call ({{c1.content[type=tool_use].id}})." },
+    { id: "c2r", section: "Tool", alt: TOOL, kind: "response", from: "anthropic", to: "backend", title: "Claude's answer", status: "200 OK", path: "Message · end_turn", pair: "c2", headers: { "Content-Type": "application/json" },
+      body: { id: "msg_01Aq9w938a90dw8q", type: "message", role: "assistant", model: MODEL, stop_reason: "end_turn", content: [{ type: "text", text: "Good news: order ord_8812 has shipped with UPS and should arrive on December 2. Your tracking number is 1Z999AA10123456784." }] } },
+    { id: "r1", section: "Answer", kind: "response", from: "backend", to: "frontend", title: "Reply", status: "200 OK", path: "chat reply", pair: "q1", body: { reply: "Good news: order ord_8812 has shipped with UPS and should arrive on December 2." } },
+    { id: "u2", section: "Answer", kind: "async", ui: true, from: "frontend", to: "customer", title: "Show the answer", method: "Screen", path: "chat bubble", ep: "chat bubble", format: "fields", body: [["Assistant", "Good news: order ord_8812 has shipped with UPS…"]] }
+  ], [{ id: "claude", question: "What does Claude do?", options: [
+    { id: "tool", label: "Calls the tool", guard: "stop_reason tool_use", tone: "ok", live: "stop_reason=tool_use", desc: "Claude asks your server to run get_order_status, then answers from the result." },
+    { id: "direct", label: "Answers directly", guard: "stop_reason end_turn", tone: "neutral", live: "stop_reason=end_turn", desc: "Claude answers without a tool, for example when the question isn't about an order." }] }]);
+}
+
+/* Twilio: an SMS that works with test credentials, then phone verification with Verify. */
+function twilioTemplate() {
+  const SM = "SM" + "x".repeat(32), VE = "VE" + "x".repeat(32);
+  const OK = { d: "otp", o: "ok" }, BAD = { d: "otp", o: "bad" };
+  return tplFlow("SMS and phone verification with Twilio", "Two flows. Your server texts a shipping update (works with Twilio's free test credentials), then verifies a customer's phone number with a one-time code through Twilio Verify.",
+    tplParticipants("twilio", "Twilio", "Messaging + Verify"), [
+    { id: "dv1", kind: "divider", title: "Shipping update by SMS", note: "Runs with Twilio test credentials: the magic From number +15005550006 sends nothing and costs nothing." },
+    { id: "t1", section: "Notify", kind: "request", from: "backend", to: "twilio", title: "Send the SMS", method: "POST", path: "/2010-04-01/Accounts/{AccountSid}/Messages.json", pair: "t1r",
+      headers: { "Authorization": "Basic …", "Content-Type": "application/x-www-form-urlencoded" }, format: "form",
+      body: [["To", "+14108675310"], ["From", "+15005550006"], ["Body", "Acme: your order ord_8812 has shipped with UPS. Arriving Dec 2."]],
+      code: `const message = await client.messages.create({
+  to: customer.phone,
+  from: process.env.TWILIO_NUMBER,
+  body: \`Acme: your order \${order.id} has shipped.\`,
+});`,
+      note: "{AccountSid} is filled from your keys. With live credentials, set From to one of your Twilio numbers and To to a real phone." },
+    { id: "t1r", section: "Notify", kind: "response", from: "twilio", to: "backend", title: "Message queued", status: "201 Created", path: "Message · queued", pair: "t1", headers: { "Content-Type": "application/json" },
+      body: { sid: SM, status: "queued", to: "+14108675310", from: "+15005550006", body: "Acme: your order ord_8812 has shipped with UPS. Arriving Dec 2.", num_segments: "1", price: null } },
+    { id: "t2", section: "Notify", kind: "async", from: "twilio", to: "customer", title: "Text arrives", method: "SMS", path: "carrier delivery", ep: "SMS", format: "fields", body: [["Text", "Acme: your order ord_8812 has shipped…"]] },
+    { id: "t3", section: "Notify", kind: "request", webhook: true, from: "twilio", to: "backend", title: "Delivery status callback", method: "POST", path: "https://shop.example/webhooks/twilio", ep: "POST /webhooks/twilio", format: "form",
+      body: [["MessageSid", SM], ["MessageStatus", "delivered"]], note: "Set StatusCallback on the message to get these. Verify X-Twilio-Signature before trusting one." },
+    { id: "dv2", kind: "divider", title: "Phone verification", note: "Needs live credentials and a Verify service (Console → Verify → Services). Replace {ServiceSid} with its VA… id." },
+    { id: "v1", section: "Send code", kind: "async", ui: true, from: "customer", to: "frontend", title: "Enter phone number", method: "User action", path: "types a phone number", ep: "types number", format: "fields", body: [["Phone", "+14155550123"]] },
+    { id: "v2", section: "Send code", kind: "request", from: "frontend", to: "backend", title: "Ask for a code", method: "POST", path: "/api/verify/start", pair: "v2r", headers: { "Content-Type": "application/json" }, body: { phone: "+14155550123" } },
+    { id: "v3", section: "Send code", kind: "request", from: "backend", to: "twilio", title: "Start a verification", method: "POST", path: "/v2/Services/{ServiceSid}/Verifications", pair: "v3r",
+      headers: { "Authorization": "Basic …", "Content-Type": "application/x-www-form-urlencoded" }, format: "form", body: [["To", "+14155550123"], ["Channel", "sms"]],
+      note: "Put your own phone in To to receive the code during the demo." },
+    { id: "v3r", section: "Send code", kind: "response", from: "twilio", to: "backend", title: "Code sent", status: "201 Created", path: "Verification · pending", pair: "v3", body: { sid: VE, status: "pending", to: "+14155550123", channel: "sms", valid: false } },
+    { id: "v2r", section: "Send code", kind: "response", from: "backend", to: "frontend", title: "Code on its way", status: "200 OK", path: "ok", pair: "v2", body: { sent: true } },
+    { id: "v4", section: "Send code", kind: "async", from: "twilio", to: "customer", title: "SMS with the code", method: "SMS", path: "Your Acme code is 123456", ep: "SMS code", format: "fields", body: [["Text", "Your Acme verification code is: 123456"]] },
+    { id: "v5", section: "Check code", kind: "async", ui: true, from: "customer", to: "frontend", title: "Type the code", method: "User action", path: "types the 6-digit code", ep: "types code", format: "fields", body: [["Code", "123456"]] },
+    { id: "v6", section: "Check code", kind: "request", from: "backend", to: "twilio", title: "Check the code", method: "POST", path: "/v2/Services/{ServiceSid}/VerificationCheck", pair: "v6r",
+      headers: { "Authorization": "Basic …", "Content-Type": "application/x-www-form-urlencoded" }, format: "form", body: [["To", "+14155550123"], ["Code", "123456"]],
+      note: "Before sending, put the code you received in Code (Edit mode, this step's body). A wrong code comes back as pending, and the diagram follows it." },
+    { id: "v6r", section: "Check code", kind: "response", from: "twilio", to: "backend", title: "Checked", status: "200 OK", path: "VerificationCheck", pair: "v6", body: { sid: VE, status: "approved", valid: true, to: "+14155550123" } },
+    { id: "v7", section: "Result", alt: OK, kind: "async", ui: true, from: "frontend", to: "customer", title: "Phone verified", method: "Screen", path: "green tick", ep: "verified", format: "fields", body: [["Screen", "Phone number verified"]] },
+    { id: "v8", section: "Result", alt: BAD, kind: "async", ui: true, from: "frontend", to: "customer", title: "Wrong code", method: "Screen", path: "error under the code field", ep: "try again", format: "fields", body: [["Screen", "That code didn't match. Try again."]] },
+    { id: "v9", section: "Result", alt: BAD, kind: "goto", at: "customer", target: "v5", title: "Customer tries again" }
+  ], [{ id: "otp", question: "Code correct?", options: [
+    { id: "ok", label: "Approved", guard: "status approved", tone: "ok", live: "status=approved", desc: "The code matched. Mark the phone number as verified." },
+    { id: "bad", label: "Wrong code", guard: "status pending", tone: "bad", live: "status=pending|canceled", desc: "The code didn't match; the verification stays pending, so the customer can try again." }] }]);
+}
+
+/* Alpaca: paper trading. Account, a live quote, a market order, and whether it filled. */
+function alpacaTemplate() {
+  const OID = "61e69015-8549-4bfd-b9c3-01e75843f47d";
+  const op = (o, method, path) => ({ vendor: "alpaca", op: o, method, path });
+  const FILLED = { d: "fill", o: "filled" }, OPEN = { d: "fill", o: "open" };
+  return tplFlow("Paper trading with Alpaca", "An investor buys one share in a paper account: your server checks buying power and the live quote, places a market order, then checks whether it filled.",
+    tplParticipants("alpaca", "Alpaca", "Trading + Market Data").map(p => p.id === "customer" ? { ...p, name: "Investor" } : p), [
+    { id: "a1", section: "Before the trade", kind: "request", from: "backend", to: "alpaca", title: "Get the account", method: "GET", path: "/v2/account", pair: "a1r", api: op("Trading:getAccount", "GET", "/v2/account"), format: "none",
+      headers: { "APCA-API-KEY-ID": "PK…", "APCA-API-SECRET-KEY": "…" }, note: "Paper keys and the paper URL place no real orders." },
+    { id: "a1r", section: "Before the trade", kind: "response", from: "alpaca", to: "backend", title: "Account", status: "200 OK", path: "Account · ACTIVE", pair: "a1",
+      body: { id: "904837e3-3b76-47ec-b432-046db621571b", account_number: "PA3EXAMPLE1", status: "ACTIVE", currency: "USD", buying_power: "200000", cash: "100000", pattern_day_trader: false } },
+    { id: "a2", section: "Before the trade", kind: "request", from: "backend", to: "alpaca", title: "Latest quote", method: "GET", path: "/v2/stocks/AAPL/quotes/latest", pair: "a2r", api: op("MarketData:StockLatestQuoteSingle", "GET", "/v2/stocks/{symbol}/quotes/latest"), format: "none",
+      headers: { "APCA-API-KEY-ID": "PK…", "APCA-API-SECRET-KEY": "…" }, note: "Market data comes from data.alpaca.markets with the same keys." },
+    { id: "a2r", section: "Before the trade", kind: "response", from: "alpaca", to: "backend", title: "Quote", status: "200 OK", path: "AAPL bid / ask", pair: "a2",
+      body: { symbol: "AAPL", quote: { ap: 229.31, as: 2, bp: 229.28, bs: 3, t: "2026-11-27T15:59:59.8Z" } } },
+    { id: "u1", section: "Trade", kind: "async", ui: true, from: "customer", to: "frontend", title: "Press Buy", method: "User action", path: "buys 1 share of AAPL", ep: "Buy 1 AAPL", format: "fields", body: [["Order", "Buy 1 AAPL at market"]] },
+    { id: "q1", section: "Trade", kind: "request", from: "frontend", to: "backend", title: "Place the order", method: "POST", path: "/api/orders", pair: "q1r", headers: { "Content-Type": "application/json" }, body: { symbol: "AAPL", qty: 1, side: "buy" } },
+    { id: "a3", section: "Trade", kind: "request", from: "backend", to: "alpaca", title: "Submit a market order", method: "POST", path: "/v2/orders", pair: "a3r", api: op("Trading:postOrder", "POST", "/v2/orders"),
+      headers: { "APCA-API-KEY-ID": "PK…", "APCA-API-SECRET-KEY": "…", "Content-Type": "application/json" }, body: { symbol: "AAPL", qty: "1", side: "buy", type: "market", time_in_force: "day" },
+      note: "Outside market hours a market order waits as accepted until the open; the diagram follows what really happens." },
+    { id: "a3r", section: "Trade", kind: "response", from: "alpaca", to: "backend", title: "Order accepted", status: "200 OK", path: "Order · accepted", pair: "a3",
+      body: { id: OID, client_order_id: "eb9e2aaa-f71a-4f51-b5b4-52a6c565dad4", status: "accepted", symbol: "AAPL", qty: "1", filled_qty: "0", side: "buy", type: "market", time_in_force: "day" } },
+    { id: "q1r", section: "Trade", kind: "response", from: "backend", to: "frontend", title: "Order placed", status: "200 OK", path: "order", pair: "q1", body: { order_id: OID, status: "accepted" } },
+    { id: "a4", section: "Fill", kind: "request", from: "backend", to: "alpaca", title: "Check the order", method: "GET", path: "/v2/orders/" + OID, ep: "GET /v2/orders/:id", pair: "a4r", api: op("Trading:getOrderByOrderID", "GET", "/v2/orders/{order_id}"), format: "none",
+      headers: { "APCA-API-KEY-ID": "PK…", "APCA-API-SECRET-KEY": "…" }, note: "The order id comes from the live order automatically. In production, listen to the trade_updates stream instead of polling." },
+    { id: "a4r", section: "Fill", kind: "response", from: "alpaca", to: "backend", title: "Order status", status: "200 OK", path: "Order", pair: "a4",
+      body: { id: OID, status: "filled", symbol: "AAPL", qty: "1", filled_qty: "1", filled_avg_price: "229.30" } },
+    { id: "a5", section: "Filled", alt: FILLED, kind: "request", from: "backend", to: "alpaca", title: "Get positions", method: "GET", path: "/v2/positions", pair: "a5r", api: op("Trading:getAllOpenPositions", "GET", "/v2/positions"), format: "none",
+      headers: { "APCA-API-KEY-ID": "PK…", "APCA-API-SECRET-KEY": "…" } },
+    { id: "a5r", section: "Filled", alt: FILLED, kind: "response", from: "alpaca", to: "backend", title: "Positions", status: "200 OK", path: "Position list", pair: "a5",
+      body: [{ symbol: "AAPL", qty: "1", avg_entry_price: "229.30", market_value: "229.31", unrealized_pl: "0.01" }] },
+    { id: "u2", section: "Filled", alt: FILLED, kind: "async", ui: true, from: "frontend", to: "customer", title: "Show the new position", method: "Screen", path: "portfolio", ep: "portfolio", format: "fields", body: [["Screen", "You own 1 AAPL at $229.30"]] },
+    { id: "u3", section: "Waiting", alt: OPEN, kind: "async", ui: true, from: "frontend", to: "customer", title: "Show the pending order", method: "Screen", path: "order pending", ep: "pending", format: "fields", body: [["Screen", "Your order fills when the market opens"]] }
+  ], [{ id: "fill", question: "Did it fill?", options: [
+    { id: "filled", label: "Filled", guard: "status filled", tone: "ok", live: "status=filled|partially_filled", desc: "The market is open and the order filled." },
+    { id: "open", label: "Not yet", guard: "status accepted", tone: "neutral", live: "status=accepted|new|pending_new|accepted_for_bidding", desc: "The market is closed, so the order waits for the open." }] }]);
+}
+
+/* CyberSource: Microform card capture and a payment with the transient token. Send needs request signing (not built yet). */
+function cybersourceTemplate() {
+  const H = { "v-c-merchant-id": "your_merchant_id", "Date": "Sat, 28 Nov 2026 10:00:00 GMT", "Host": "apitest.cybersource.com", "Digest": "SHA-256=…", "Signature": "keyid=\"…\", algorithm=\"HmacSHA256\", headers=\"host date request-target digest v-c-merchant-id\", signature=\"…\"", "Content-Type": "application/json" };
+  const OK = { d: "auth", o: "ok" }, NO = { d: "auth", o: "no" };
+  return tplFlow("Card payment with CyberSource Microform", "The merchant server asks CyberSource for a capture context, the checkout page shows Microform's hosted card fields, the browser gets a transient token, and the server pays with it.",
+    tplParticipants("cybersource", "CyberSource", "Payments + Microform"), [
+    { id: "s1", section: "Capture context", kind: "request", from: "backend", to: "cybersource", title: "Create a capture context", method: "POST", path: "/microform/v2/sessions", pair: "s1r", headers: H,
+      body: { clientVersion: "v2", targetOrigins: ["https://shop.example"], allowedCardNetworks: ["VISA", "MASTERCARD", "AMEX"], allowedPaymentTypes: ["CARD"] },
+      note: "Every CyberSource REST call is signed (HTTP Signature over the headers and a body digest). Sequence Demo can't send these yet: signing is on its task list." },
+    { id: "s1r", section: "Capture context", kind: "response", from: "cybersource", to: "backend", title: "Capture context", status: "201 Created", path: "JWT", pair: "s1", format: "fields",
+      body: [["Body", "eyJraWQiOiJ6dSIsImFsZyI6IlJTMjU2In0… (a signed JWT)"], ["Inside", "the Microform script URL and its integrity hash, allowed origins and networks"]] },
+    { id: "s2", section: "Card entry", kind: "request", from: "frontend", to: "cybersource", title: "Load Microform", method: "GET", path: "https://testflex.cybersource.com/microform/bundle/v2/flex-microform.min.js", ep: "GET Microform script", pair: "s2r", format: "none",
+      code: `const flex = new Flex(captureContext);
+const microform = flex.microform({ styles });
+microform.createField("number").load("#card-number");
+microform.createField("securityCode").load("#cvv");`,
+      note: "The script URL comes from inside the capture context. The card number and CVV fields are CyberSource iframes, so the merchant's page never sees them." },
+    { id: "s2r", section: "Card entry", kind: "response", from: "cybersource", to: "frontend", title: "Hosted card fields", status: "200 OK", path: "iframes", pair: "s2", format: "fields", body: [["Fields", "Card number, security code (iframes)"]] },
+    { id: "u1", section: "Card entry", kind: "async", ui: true, from: "customer", to: "frontend", title: "Enter card and press Pay", method: "User action", path: "types into the hosted fields", ep: "types card · Pay", format: "fields", body: [["Card", "4111 1111 1111 1111"], ["Expiry", "12 / 2031"]] },
+    { id: "s3", section: "Card entry", kind: "request", from: "frontend", to: "cybersource", title: "Create a transient token", method: "JS", path: "microform.createToken({ expirationMonth, expirationYear })", ep: "createToken()", pair: "s3r", format: "fields", illustrative: true,
+      body: [["expirationMonth", "12"], ["expirationYear", "2031"]] },
+    { id: "s3r", section: "Card entry", kind: "response", from: "cybersource", to: "frontend", title: "Transient token", status: "token", path: "JWT, valid 15 minutes", pair: "s3", format: "fields", body: [["Token", "eyJraWQiOiIwOEVk… (stands in for the card)"]] },
+    { id: "q1", section: "Pay", kind: "request", from: "frontend", to: "backend", title: "Pay with the token", method: "POST", path: "/api/pay", pair: "q1r", headers: { "Content-Type": "application/json" }, body: { order_id: "ord_8812", transient_token: "eyJraWQiOiIwOEVk…" } },
+    { id: "s4", section: "Pay", kind: "request", from: "backend", to: "cybersource", title: "Authorize and capture", method: "POST", path: "/pts/v2/payments", pair: "s4r", headers: H,
+      body: { clientReferenceInformation: { code: "ord_8812" }, processingInformation: { capture: true },
+        orderInformation: { amountDetails: { totalAmount: "49.99", currency: "USD" }, billTo: { firstName: "Jamie", lastName: "Lee", address1: "1 Market St", locality: "San Francisco", administrativeArea: "CA", postalCode: "94105", country: "US", email: "jamie@example.com" } },
+        tokenInformation: { transientTokenJwt: "eyJraWQiOiIwOEVk…" } },
+      note: "capture: true authorizes and captures in one call. Leave it out to authorize now and capture at shipping." },
+    { id: "s4r", section: "Pay", kind: "response", from: "cybersource", to: "backend", title: "Payment result", status: "201 Created", path: "status AUTHORIZED", pair: "s4",
+      body: { id: "7643180001506546803954", status: "AUTHORIZED", clientReferenceInformation: { code: "ord_8812" }, processorInformation: { approvalCode: "831000", responseCode: "00" }, orderInformation: { amountDetails: { authorizedAmount: "49.99", currency: "USD" } } } },
+    { id: "q1r", section: "Pay", alt: OK, kind: "response", from: "backend", to: "frontend", title: "Paid", status: "200 OK", path: "ok", pair: "q1", body: { paid: true } },
+    { id: "u2", section: "Pay", alt: OK, kind: "async", ui: true, from: "frontend", to: "customer", title: "Order confirmed", method: "Screen", path: "thank-you page", ep: "confirmation", format: "fields", body: [["Screen", "Thanks! Order ord_8812 is confirmed."]] },
+    { id: "u3", section: "Pay", alt: NO, kind: "async", ui: true, from: "frontend", to: "customer", title: "Card declined", method: "Screen", path: "error", ep: "declined", format: "fields", body: [["Screen", "Your card was declined. Try another card."]] },
+    { id: "g1", section: "Pay", alt: NO, kind: "goto", at: "customer", target: "u1", title: "Customer tries another card" }
+  ], [{ id: "auth", question: "Authorized?", options: [
+    { id: "ok", label: "Authorized", guard: "AUTHORIZED", tone: "ok", live: "status=AUTHORIZED", desc: "The issuer approved. Capture happened in the same call." },
+    { id: "no", label: "Declined", guard: "DECLINED", tone: "bad", live: "status=DECLINED|AUTHORIZED_RISK_DECLINED|INVALID_REQUEST", desc: "The issuer or fraud screening declined." }] }]);
+}
 const TEMPLATES = [
   { id: "blank", title: "Blank", desc: "Two participants, ready to build.", data: () => ({ version: 1, title: "Untitled demo", summary: "", groups: [], decisions: [], messages: [],
     participants: [{ id: "client", name: "Client", color: "blue", sub: "" }, { id: "api", name: "API", color: "violet", sub: "" }], settings: { autoResponse: true } }) },
   { id: "stripe", title: "Card payment with Stripe", desc: "Payment Element, 3D Secure, an issuer decision and a refund. Runs live with Stripe.js.", data: () => buildFullExample() },
   { id: "openai", title: "Voice agent with OpenAI Realtime", desc: "Server mints a short-lived key; the browser talks to the model over WebRTC.", data: () => voiceTemplate("openai") },
-  { id: "elevenlabs", title: "Voice agent with ElevenLabs", desc: "Server gets a signed URL; the browser runs the conversation with the ElevenLabs SDK.", data: () => voiceTemplate("elevenlabs") }
+  { id: "elevenlabs", title: "Voice agent with ElevenLabs", desc: "Server gets a signed URL; the browser runs the conversation with the ElevenLabs SDK.", data: () => voiceTemplate("elevenlabs") },
+  { id: "claude", title: "Support assistant with Claude", desc: "Claude calls your order-lookup tool, then answers. A full tool-use round trip.", data: () => claudeTemplate() },
+  { id: "twilio", title: "SMS and phone verification with Twilio", desc: "A shipping text (free with test credentials), then a one-time code with Verify.", data: () => twilioTemplate() },
+  { id: "alpaca", title: "Paper trading with Alpaca", desc: "Buying power, a live quote, a market order, and whether it filled.", data: () => alpacaTemplate() },
+  { id: "cybersource", title: "Card payment with CyberSource Microform", desc: "Capture context, hosted card fields, a transient token and a payment. Illustrative: Send needs signing first.", data: () => cybersourceTemplate() }
 ];
 function showNewDemo() {
   openModal(`<div class="eyebrow">New demo</div><h2>Start from</h2>
-    <div class="tpl-list">${TEMPLATES.map(t => `<button type="button" class="tpl" data-a="new-from" data-t="${t.id}"><b>${esc(t.title)}</b><span>${esc(t.desc)}</span></button>`).join("")}</div>`, { label: "New demo" });
+    <p class="muted">Each template is a working flow for one API. Select a step to send it with your own test keys, or press Run the flow live.</p>
+    <div class="tpl-list">${TEMPLATES.map(t => `<button type="button" class="tpl" data-a="new-from" data-t="${t.id}"><b>${esc(t.title)}</b><span>${esc(t.desc)}</span></button>`).join("")}</div>`, { label: "New demo", wide: true });
 }
 async function newBlankDemo(kind = "blank") {
   const t = TEMPLATES.find(x => x.id === kind) || TEMPLATES[0], data = normalizeFlow(t.data());
@@ -3892,9 +4080,18 @@ const keyMask = s => s ? `••••${String(s).slice(-4)}` : "";
 const vendorKeysReady = (v, env) => RUN_VENDORS[v].fields.every(([k, , , , optional]) => optional || String(env[k] || "").trim());
 
 /* ---------------- passing values between steps ---------------- */
+/* a.b.0.c, a[0].c, and a[key=value].c (the first item of a list whose key is value). */
 function getPath(obj, path) {
   let cur = obj;
-  for (const part of String(path).replace(/\[(\d+)\]/g, ".$1").split(".").filter(Boolean)) { if (cur == null) return undefined; cur = cur[part]; }
+  for (let part of String(path).match(/\[[^\]]*\]|[^.[\]]+/g) || []) {
+    if (cur == null) return undefined;
+    if (part[0] === "[") {
+      part = part.slice(1, -1);
+      const eq = part.indexOf("=");
+      if (eq > 0) { const k = part.slice(0, eq), v = part.slice(eq + 1); cur = Array.isArray(cur) ? cur.find(x => x && String(x[k]) === v) : undefined; continue; }
+    }
+    cur = cur[part];
+  }
   return cur;
 }
 function liveJSON(id) { const out = runLive.get(id); if (!out || !out.res || out.res.bodyType !== "text") return undefined; try { return JSON.parse(out.res.body); } catch (_) { return undefined; } }
@@ -3917,11 +4114,15 @@ function fillMap(m) {
   }
   return [...pairs.entries()].sort((a, b) => b[0].length - a[0].length);
 }
+const REF = /\{\{\s*([A-Za-z0-9]+)\.([\w.\-\[\]=]+)\s*\}\}/g;
+function refValue(sid, field) {
+  const st = byId[sid], q = st && st.kind === "response" ? byId[st.pair] : st, body = q ? liveJSON(q.id) : undefined;
+  return body === undefined ? undefined : getPath(body, field);
+}
 function fillText(text, map, used) {
   let s = String(text);
-  s = s.replace(/\{\{\s*([A-Za-z0-9]+)\.([\w.\-\[\]]+)\s*\}\}/g, (all, sid, field) => {
-    const st = byId[sid], q = st && st.kind === "response" ? byId[st.pair] : st, body = q ? liveJSON(q.id) : undefined;
-    const v = body === undefined ? undefined : getPath(body, field);
+  s = s.replace(REF, (all, sid, field) => {
+    const v = refValue(sid, field);
     if (v === undefined || v === null || typeof v === "object") { used.missing.push(all); return all; }
     used.refs.push({ ref: all, value: String(v) }); return String(v);
   });
@@ -3931,6 +4132,10 @@ function fillText(text, map, used) {
   return s;
 }
 function fillDeep(v, map, used) {
+  // A JSON value that is exactly one reference takes the referenced value whole, objects and lists included
+  // (Claude's tool loop sends the assistant's content back as it came).
+  const whole = typeof v === "string" && /^\{\{\s*[A-Za-z0-9]+\.[\w.\-\[\]=]+\s*\}\}$/.test(v.trim()) ? new RegExp(REF.source).exec(v.trim()) : null;
+  if (whole) { const x = refValue(whole[1], whole[2]); if (x !== undefined && x !== null && typeof x === "object") { used.refs.push({ ref: whole[0], value: "(object)" }); return JSON.parse(JSON.stringify(x)); } }
   if (typeof v === "string") return fillText(v, map, used);
   if (Array.isArray(v)) return v.map(x => fillDeep(x, map, used));
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillDeep(x, map, used)]));

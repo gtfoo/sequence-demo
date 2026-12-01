@@ -29,6 +29,9 @@ Find, and note the file and line of each:
   process, databases and caches, queues, and every outside service. Find outside
   services by their SDK imports and by the hosts the code calls with fetch/axios.
 - **Configuration names** (env var names only, never their values).
+- **Background work**: timers and cron jobs, scripts an operator runs by hand,
+  and calls an outside service makes *into* the app (webhooks, an AI agent's
+  tool calls). These are journeys too, and often the ones nobody remembers.
 
 Start from `README`, `package.json` / `pyproject.toml` / `go.mod`, the router or
 framework config, and the server entry file. Use the framework's conventions to
@@ -41,6 +44,8 @@ A journey is one trigger through to its outcome: "a visitor signs in", "a custom
 checks out", "Stripe sends a webhook", "the nightly job syncs prices". Pick the
 3 to 8 that matter most to how the app works or makes money. Skip trivial CRUD
 unless it's the core of the app. Each journey becomes a **flow** (a `divider`).
+Include at least one background journey if the app has any (a poller, a
+nightly job, a webhook handler).
 
 ## 3. Trace each journey through the code
 
@@ -57,7 +62,10 @@ Where the code branches in a way that matters to the story (signed in or not,
 payment declined, cache hit, validation failed), make a **decision** with one
 option per branch, and put each branch's steps in it. Keep one branch per
 decision for the happy path and add the important failure branches; don't model
-every error.
+every error. When one outcome can happen in several places (a lookup that
+returns "not found" from five different checks), draw it once, cite the main
+places, and say in its `note` that there are several; don't imply a single
+path the code doesn't have.
 
 ## 4. Write the diagram
 
@@ -83,6 +91,17 @@ Follow `format.md`. The essentials:
 - **`note`** on each important step: one or two plain sentences on what happens
   and why it matters, for someone who didn't write the code.
 - **`code`**: a short real excerpt (under 12 lines) when it explains the step.
+- **Outside APIs Sequence Demo can send**: for a participant with `api`, write
+  `path` the way the vendor documents it (`/v1/payment_intents`,
+  `/v1/convai/conversation/token?agent_id={agent_id}`), with `{placeholders}`
+  for values the user must fill in, so the step can be sent for real. A
+  browser step that runs a vendor's own SDK gets `sdk` (see `format.md`).
+- **Links to the code**: set `repo` to the GitHub/GitLab/Bitbucket URL from
+  `git remote get-url origin` (the folder name is often not the repo name), and
+  `ref` to a commit **that is on the remote**: links to an unpushed commit
+  don't open. If the local branch is ahead (`git status -sb` says so), use the
+  remote branch's commit when `git diff <that commit> -- <the files you cite>`
+  is empty; otherwise leave out `repo` and `ref` and tell the user why.
 
 ## 5. Never copy secrets
 
@@ -100,8 +119,14 @@ diagrams"), each with its own title. Sequence Demo imports each as its own demo.
 
 ## 7. Check, then hand over
 
-1. `node validate.mjs sequence-demo.json` and fix every error. Read the warnings.
-2. Re-open three or four `source` lines at random and confirm the arrow is right.
+1. `node validate.mjs sequence-demo.json` and fix every error. Read the warnings:
+   it also checks that `ref` is pushed and that the files you cite haven't
+   changed since it.
+2. Re-open the cited lines of at least five steps, favouring responses and
+   payload examples, and confirm the arrow, the payload's shape and the claim in
+   the note are right. The validator only proves a line exists; in testing,
+   this step found a wrong payload shape and a misattributed request in a
+   diagram that validated cleanly.
 3. Write the file to `sequence-demo.json` in the repo root (or the path the user
    asked for). Don't commit it unless the user asks.
 4. Tell the user, briefly: which journeys you mapped and which you left out, any

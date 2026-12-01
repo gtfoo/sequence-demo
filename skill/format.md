@@ -9,7 +9,7 @@ One diagram is one JSON object. Ids are short lowercase letters and digits
   "title": "How Acme Shop works",            // shown as the demo's name
   "summary": "Two sentences on what the app does and what this diagram covers.",
   "repo": "https://github.com/acme/shop",    // optional: makes each source a link to that line
-  "ref": "main",                             // optional: branch, tag or commit for those links
+  "ref": "3f9c2e1…",                         // optional: a commit (or branch) on the remote, for those links
   "groups": [ { "id": "app", "label": "Acme Shop" } ],
   "participants": [ ... ],
   "decisions": [ ... ],
@@ -54,6 +54,7 @@ Every entry in `messages` has an `id` and a `kind`.
 | `note` | one or two plain sentences: what happens and why it matters |
 | `code` | an optional short excerpt (under 12 lines) of the real code |
 | `alt` | `{ "d": "<decision id>", "o": "<option id>" }` to put the step in a branch |
+| `sdk` | a browser step that runs a vendor's own SDK, which Sequence Demo can run live: `stripe.elements`, `stripe.confirm` (Stripe.js), `openai.realtime` (WebRTC to the Realtime API), `elevenlabs.conversation` (ElevenLabs Agents) |
 
 A `request` waits for an answer; give it a `response` with `pair`. Use `async`
 for anything sent without waiting: emails, queue messages, events, a page

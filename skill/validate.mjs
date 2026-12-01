@@ -8,6 +8,7 @@
 // secret slipped in: common key formats, and any value from this repo's .env files.
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { execFileSync } from "node:child_process";
 
 const file = process.argv[2];
 if (!file) { console.error("usage: node validate.mjs <diagram.json>"); process.exit(2); }
@@ -64,6 +65,18 @@ function checkSource(src, where) {
   }
 }
 
+/* ---------- ref: links must open, and match the lines we checked ---------- */
+const git = args => { try { return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; } };
+function checkRef(ref, at) {
+  if (git(["rev-parse", "--is-inside-work-tree"]) !== "true") return;
+  if (!git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])) { warnings.push(at(`: ref ${ref} isn't a commit in this repo`)); return; }
+  const remote = git(["branch", "-r", "--contains", ref]);
+  if (remote === "") warnings.push(at(`: ref ${String(ref).slice(0, 12)} isn't on any remote branch, so source links won't open until it's pushed (use the remote's commit if the cited files are the same there)`));
+  const files = [...lineCount.keys()];
+  if (files.length && git(["diff", "--quiet", ref, "--", ...files]) === null)
+    warnings.push(at(`: some cited files differ between ref ${String(ref).slice(0, 12)} and your working copy; line numbers were checked against the working copy, so links may point a few lines off`));
+}
+
 /* ---------- one diagram ---------- */
 function checkDiagram(d, label) {
   const at = s => `${label}${s || ""}`;
@@ -72,6 +85,7 @@ function checkDiagram(d, label) {
   if (!Array.isArray(d.participants) || d.participants.length < 2) errors.push(at(": needs at least two participants"));
   if (!Array.isArray(d.messages) || !d.messages.length) { errors.push(at(": needs messages")); return 0; }
   if (d.repo && !/^https:\/\/(github\.com|gitlab\.com|bitbucket\.org)\/[^\s]+$/.test(d.repo)) warnings.push(at(`: repo "${d.repo}" isn't a GitHub, GitLab or Bitbucket https URL, so sources won't link`));
+  if (d.repo && !d.ref) warnings.push(at(": repo is set without ref; links will follow the default branch and drift as the code changes"));
 
   const groups = new Set((d.groups || []).map(g => g && g.id));
   const P = new Map();
@@ -154,6 +168,7 @@ function checkDiagram(d, label) {
     if (!used.length) warnings.push(at(`: decision ${dec.id} isn't used by any step`));
   }
   if (steps > 80) warnings.push(at(`: ${steps} steps in one diagram; consider a bundle of smaller ones`));
+  if (d.ref) checkRef(d.ref, at);
 
   // secrets anywhere in the diagram
   const text = JSON.stringify(d);

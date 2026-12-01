@@ -456,6 +456,10 @@ body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transpa
 .tpl { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; }
 .tpl:hover, .tpl:focus-visible { border-color: var(--line-2); background: var(--sel); }
 .tpl span { color: var(--muted); font-size: 12.5px; }
+.srcs { display: flex; flex-direction: column; gap: 4px; }
+.src code, code.src { font-size: 12px; word-break: break-all; }
+a.src { color: var(--c-blue); text-decoration: none; }
+a.src:hover code { text-decoration: underline; }
 .optlive { width: 100%; font-size: 12px; margin-top: 4px; }
 .runbar { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: 12.5px; box-shadow: 0 6px 20px rgb(0 0 0 / .2); }
 .runbar .btn { background: transparent; color: var(--on-ink); border-color: color-mix(in srgb, var(--on-ink) 40%, transparent); }
@@ -1081,7 +1085,9 @@ function normalizeFlow(f) {
     summary: String(f.summary || ""),
     groups: [], decisions: [], participants: [], messages: [],
     settings: { autoResponse: !(f.settings && f.settings.autoResponse === false) },
-    ...(typeof f.template === "string" && /^[a-z0-9]{1,32}$/.test(f.template) ? { template: f.template } : {})
+    ...(typeof f.template === "string" && /^[a-z0-9]{1,32}$/.test(f.template) ? { template: f.template } : {}),
+    // a generated diagram's repo, so each step's source can link to its line
+    ...(typeof f.repo === "string" && /^https:\/\/(github\.com|gitlab\.com|bitbucket\.org)\/[\w.\-\/]+$/.test(f.repo) ? { repo: f.repo.replace(/\/$/, "").replace(/\.git$/, ""), ...(typeof f.ref === "string" && /^[\w.\-\/]{1,100}$/.test(f.ref) ? { ref: f.ref } : {}) } : {})
   };
   const pMap = {}, seen = new Set();
   const uniq = (raw, pre) => { let id = safeId(raw); if (!id || seen.has(id)) { do { id = newId(pre); } while (seen.has(id)); } seen.add(id); return id; };
@@ -2142,6 +2148,18 @@ const badges = m => `<span class="badges"><span class="badge b-${m.kind}">${(KIN
 const dot = id => `<span class="dot" style="${pc(id)}"></span>`;
 
 /* ================= Sidebar: view mode ================= */
+/* "path:line" or "path:a-b", comma separated. A link to that line when the diagram names its repo. */
+function sourceLinks(src) {
+  return String(src).split(",").map(x => x.trim()).filter(Boolean).map(part => {
+    const m = /^(.+?):(\d+)(?:-(\d+))?$/.exec(part);
+    if (!m || !FLOW.repo || /(^|\/)\.\.(\/|$)/.test(m[1])) return `<code class="src">${esc(part)}</code>`;
+    const ref = encodeURIComponent(FLOW.ref || "HEAD"), path = m[1].replace(/^\.?\//, "").split("/").map(encodeURIComponent).join("/");
+    const gh = /github\.com/.test(FLOW.repo), gl = /gitlab\.com/.test(FLOW.repo);
+    const anchor = gh ? `#L${m[2]}${m[3] ? `-L${m[3]}` : ""}` : gl ? `#L${m[2]}${m[3] ? `-${m[3]}` : ""}` : `#lines-${m[2]}${m[3] ? `:${m[3]}` : ""}`;
+    const url = `${FLOW.repo}/${gl ? "-/blob" : gh ? "blob" : "src"}/${ref}/${path}${anchor}`;
+    return `<a class="src" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><code>${esc(part)}</code></a>`;
+  }).join("");
+}
 const usedDecisions = () => FLOW.decisions.filter(d => FLOW.messages.some(m => pathOf(m.alt).some(p => p.d === d.id)));
 const shownDecisions = () => usedDecisions().filter(d => !d.parent || (pathOf(d.parent).length && pathOf(d.parent).every(p => state.choice[p.d] === p.o)));
 function legendLine(k) {
@@ -2275,6 +2293,7 @@ function sideMessage(id) {
     ${typeof runPanel === "function" ? runPanel(m) : ""}
     ${m.note ? `<div class="talk" style="${pc(m.from)}"><div class="eyebrow">Talking point</div>${esc(m.note)}</div>` : ""}
     ${m.code ? `<section><div class="codehead"><h3>Code on ${esc(pById[m.from].name.toLowerCase())}</h3></div><pre class="code">${esc(m.code)}</pre></section>` : ""}
+    ${m.source ? `<section><h3>In the code</h3><div class="srcs">${sourceLinks(m.source)}</div></section>` : ""}
     ${hdrs}
     ${f2 !== "none" ? `<section><div class="codehead"><h3>${bodyLabel}</h3><button class="copy" type="button" data-act="copy">Copy</button></div>${bodyHTML(m)}</section>` : ""}
     <div class="navfoot">
@@ -2368,6 +2387,7 @@ function sideEditMessage(m) {
       <datalist id="secList">${sections.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>
       ${fld("Talking point", tarea("msg", "note", m.note || "", 3))}
       ${fld("Code snippet", tarea("msg", "code", m.code || "", 4, "mono"), "Shown as code on the sending participant")}
+      ${fld("Source", inp("msg", "source", m.source || "", 'placeholder="src/api/orders.ts:42" class="mono"'), "Where this happens in the code: path:line, several separated by commas")}
       ${fld("Headers", tarea("msg", "headers", headersText(m.headers), 3, "mono"), "One per line, as Name: value")}
       ${fld("Body format", dropdown("msg", "format", [["json", "JSON"], ["form", "Form fields (key=value)"], ["fields", "Field list (key: value)"], ["none", "No body"]], f))}
       ${f !== "none" ? fld("Body", tarea("msg", "body", bodyEditText(m, f), 8, "mono") + `<span class="ferr" id="bodyErr" hidden></span>`, f === "json" ? "" : "One per line") : ""}
@@ -2674,7 +2694,7 @@ function render() { rebuild(); computeVisible(); renderCanvas(); renderSide(); r
 function setMsgField(m, f, v, el) {
   switch (f) {
     case "title": if (!v.trim()) return false; m.title = v; break;
-    case "method": case "path": case "status": case "note": case "code": if (v) m[f] = v; else delete m[f]; break;
+    case "method": case "path": case "status": case "note": case "code": case "source": if (v) m[f] = v; else delete m[f]; break;
     case "ep": if (v.trim()) m.ep = v; else delete m.ep; break;
     case "section": m.section = v; break;
     case "from": case "to": {

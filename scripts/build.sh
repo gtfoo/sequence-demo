@@ -28,6 +28,9 @@ cp node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js "$OUT/vendo
 # The ElevenLabs browser SDK and its resampler, loaded only when a voice step runs on the customer screen (both MIT).
 cp node_modules/@elevenlabs/client/dist/lib.iife.js "$OUT/vendor/elevenlabs-client.iife.js"
 cp node_modules/@alexanderolsen/libsamplerate-js/dist/libsamplerate.worklet.js "$OUT/vendor/libsamplerate.worklet.js"
+# The skill that maps a codebase into a diagram, for people's own agents to fetch.
+mkdir -p "$OUT/skill"
+cp skill/SKILL.md skill/format.md skill/validate.mjs "$OUT/skill/"
 # The endpoint catalogs the editor's API picker loads on demand.
 mkdir -p "$OUT/catalog"
 cp catalog/*.json "$OUT/catalog/"

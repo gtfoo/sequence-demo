@@ -468,6 +468,15 @@ async function catalogTests() {
   E("FLOW = normalizeFlow({ version: 1, title: 'Something else', participants: [], messages: [] }); commit(); render()");
   ok(E("resetTemplate().id") === "stripe" && /Reset to example/.test(d.getElementById("side").textContent), "anything else still resets to the Stripe example");
 
+  // a generated diagram's sources link to the repo
+  E(`FLOW = normalizeFlow({ version: 1, title: "Gen", repo: "https://github.com/acme/shop", ref: "abc123", participants: [{ id: "a", name: "A" }, { id: "b", name: "B" }],
+    messages: [{ id: "x1", kind: "request", from: "a", to: "b", title: "Call", method: "GET", path: "/x", source: "src/api/x.ts:42-50, lib/y.ts:7" }] }); state.sel = "x1"; state.mode = "view"; commit(); render()`);
+  { const links = [...d.querySelectorAll("#side a.src")].map(a => a.getAttribute("href"));
+    ok(E("FLOW.repo") === "https://github.com/acme/shop" && links.length === 2 && links[0] === "https://github.com/acme/shop/blob/abc123/src/api/x.ts#L42-L50" && links[1] === "https://github.com/acme/shop/blob/abc123/lib/y.ts#L7", "each source links to its lines in the repo"); }
+  E(`FLOW = normalizeFlow({ version: 1, title: "Gen", repo: "javascript:alert(1)", participants: [{ id: "a", name: "A" }, { id: "b", name: "B" }], messages: [{ id: "x1", kind: "request", from: "a", to: "b", title: "Call", source: "a.ts:1" }] }); state.sel = "x1"; render()`);
+  ok(!E("FLOW.repo") && !d.querySelector("#side a.src") && d.querySelector("#side code.src"), "a repo that isn't a GitHub, GitLab or Bitbucket URL is dropped, and sources show as plain text");
+  E("state.mode = 'edit'; state.sel = null; render()");
+
   // start a new section at a step
   E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; commit(); render()");
   { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y"));

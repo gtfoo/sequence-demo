@@ -13,7 +13,7 @@
       "id": "anthropic",
       "name": "Claude (Anthropic)",
       "version": "2026-10-21",
-      "operations": 328,
+      "operations": 337,
       "source": "https://platform.claude.com/llms.txt",
       "license": "From Anthropic's public API reference; no downloadable spec is published",
       "file": "catalog/anthropic.json"
@@ -22,7 +22,7 @@
       "id": "openai",
       "name": "OpenAI (ChatGPT API)",
       "version": "2.3.0",
-      "operations": 371,
+      "operations": 359,
       "source": "https://github.com/openai/openai-openapi",
       "license": "MIT (OpenAI)",
       "file": "catalog/openai.json"

@@ -519,6 +519,27 @@ async function catalogTests() {
     E("state.importOpen = false; state.mode = 'edit'; render()");
   }
 
+  // activation bars: an idle caller waits too, and a bar's end can be dragged to keep it active longer
+  E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.sel = null; state.focus = null; state.folded.clear(); state.mode = 'edit'; commit(); render()");
+  ok(E("LAYOUT.bars.some(b => b.caller && b.req === 'm1' && b.p === 'frontend' && b.y1 === byId.m4._y)"), "an idle caller (the frontend, after a click) gets a bar from its request to the response");
+  ok(!E("LAYOUT.bars.some(b => b.caller && b.req === 'm2')") && E("LAYOUT.bars.some(b => !b.caller && b.req === 'm1' && b.p === 'backend')"), "a caller already busy handling a request keeps the bar it has");
+  { const svg = d.getElementById("view"), grip = d.querySelector('#bodyG .bar-end[data-msg="m2"][data-end="callee"]');
+    ok(!!grip, "in Edit mode each bar has a draggable end");
+    const [x, y0] = toClient(E('cxOf("stripe")'), E("byId.m3._y")), [, y1] = toClient(0, E("byId.e1._y"));
+    ptr("pointerdown", grip, x, y0); ptr("pointermove", svg, x, y0 + 12); ptr("pointermove", svg, x, y1);
+    ok(/Active until step \d+ · Render Payment Element/.test(d.getElementById("ghostG").textContent), "dragging it says which step the bar will end at");
+    ptr("pointerup", svg, x, y1); }
+  ok(E("byId.m2.actTo") === "e1" && E("LAYOUT.bars.find(b => !b.caller && b.req === 'm2').y1") === E("byId.e1._y"), "dropping it keeps Stripe active until that step");
+  ok(E("normalizeFlow(JSON.parse(ser())).messages.find(m => m.id === 'm2').actTo") === "e1", "the extension is saved with the flow");
+  E("state.sel = 'm2'; render()");
+  { const sel = d.querySelector('#side select[data-f="actTo"]'); ok(sel && sel.value === "e1", "the step's settings show it, as Stripe active until");
+    sel.value = ""; sel.dispatchEvent(new w.Event("change", { bubbles: true })); }
+  ok(!E("byId.m2.actTo") && E("LAYOUT.bars.find(b => !b.caller && b.req === 'm2').y1") === E("byId.m3._y"), "choosing Its response puts the bar back");
+  E("state.sel = 'u1'; render()");
+  { const sel = d.querySelector('#side select[data-f="actTo"]'); sel.value = "m1"; sel.dispatchEvent(new w.Event("change", { bubbles: true })); }
+  ok(E("LAYOUT.bars.some(b => b.req === 'u1' && b.p === 'frontend' && b.y1 === byId.m1._y)"), "an async message can give its receiver a bar until a later step");
+  E("state.sel = null; render()");
+
   // start a new section at a step
   E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; commit(); render()");
   { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y"));

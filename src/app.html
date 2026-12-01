@@ -163,6 +163,11 @@ button { font: inherit; color: inherit; }
 .lane-hit { fill: transparent; cursor: crosshair; }
 .lane-hit:hover { fill: color-mix(in srgb, var(--pc) 14%, transparent); }
 .sec-line { stroke: var(--line); stroke-width: 1; }
+.bar-end { cursor: ns-resize; }
+.bar-hit { fill: transparent; }
+.bar-grip { fill: var(--panel); stroke: var(--pc, var(--fg-2)); stroke-width: 1.5; opacity: 0; transition: opacity .12s; }
+.bar-end:hover .bar-grip, .bar-end.extended .bar-grip { opacity: 1; }
+.ghost-bar { fill: var(--pc, var(--fg-2)); opacity: .35; }
 .fold-t, .fold-row, .fold-flow { cursor: pointer; }
 .fold-t path, .fold-chev { fill: none; stroke: var(--fg-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fold-btn { fill: var(--panel); stroke: var(--line-2); }
@@ -1146,6 +1151,7 @@ function normalizeFlow(f) {
     const o = src.get(m.id) || {};
     if (m.kind === "response" && o.pair != null && mMap[o.pair]) m.pair = mMap[o.pair]; else delete m.pair;
     if (m.kind === "goto") { if (o.target != null && mMap[o.target]) m.target = mMap[o.target]; else delete m.target; }
+    for (const k of ["actTo", "callerTo"]) { if (o[k] != null && mMap[o[k]] && (m.kind === "request" || (m.kind === "async" && k === "actTo"))) m[k] = mMap[o[k]]; else delete m[k]; }
   });
   out.decisions.forEach(d => { delete d._src; delete d._parent; d.options.forEach(o => delete o._src); });
   return out;
@@ -1338,12 +1344,30 @@ function renderCanvas() {
   const fx0 = d => FX + d * FI, fx1 = d => FX2 - d * FI;
 
   // activation bars: sync request → its response, on the callee lifeline
+  // A step can keep a participant active past the default end: actTo (the receiver) and callerTo (the
+  // caller) name a later step, set by dragging a bar's end in Edit mode or from the step's settings.
   const bars = [];
+  const untilY = (id, floor) => { const t = id && byId[id]; return t && t._y != null && VIS.includes(t) && t._y > floor ? t._y : floor; };
+  VIS.forEach(m => {
+    if (m.kind === "request") {
+      const r = pairOf(m);
+      if (r && r._y > m._y) bars.push({ p: m.to, y0: m._y, y1: untilY(m.actTo, r._y), base: r._y, req: m.id, depth: 0 });
+    } else if (m.kind === "async" && m.actTo) {
+      const y1 = untilY(m.actTo, m._y);
+      if (y1 > m._y) bars.push({ p: m.to, y0: m._y, y1, base: m._y, req: m.id, depth: 0 });
+    }
+  });
+  // …and on the caller, which waits for that response. A caller already busy across the whole call (it's
+  // handling a request of its own) keeps the bar it has; an idle one, like a browser acting on a click,
+  // gets one from the request to its response. Calls one after another each get their own.
   VIS.forEach(m => {
     if (m.kind !== "request") return;
     const r = pairOf(m);
-    if (r && r._y > m._y) bars.push({ p: m.to, y0: m._y, y1: r._y, req: m.id, depth: 0 });
+    if (!r || r._y <= m._y) return;
+    const busy = bars.some(b => b.p === m.from && b.y0 <= m._y + .1 && b.y1 >= r._y - .1);
+    if (!busy) bars.push({ p: m.from, y0: m._y, y1: untilY(m.callerTo, r._y), base: r._y, req: m.id, depth: 0, caller: true });
   });
+  LAYOUT.bars = bars;
   bars.forEach(b => { b.depth = bars.filter(o => o !== b && o.p === b.p && o.y0 <= b.y0 && o.y1 >= b.y1 && (o.y0 < b.y0 || o.y1 > b.y1)).length; });
   const edge = (pid, yy, towardRight) => {
     const on = bars.filter(b => b.p === pid && b.y0 <= yy + .1 && b.y1 >= yy - .1);
@@ -1419,7 +1443,11 @@ function renderCanvas() {
     let cls = "act";
     if (selReq && bar.req === selReq.id) cls += " is-on";
     if (dim && bar.p !== f && !involves(byId[bar.req], f)) cls += " is-dim";
-    b += `<rect class="${cls}" style="${pc(bar.p)}" x="${cxOf(bar.p) - BAR / 2 + bar.depth * NEST}" y="${bar.y0}" width="${BAR}" height="${bar.y1 - bar.y0}" rx="2"/>`;
+    const bx = cxOf(bar.p) - BAR / 2 + bar.depth * NEST;
+    b += `<rect class="${cls}" style="${pc(bar.p)}" x="${bx}" y="${bar.y0}" width="${BAR}" height="${bar.y1 - bar.y0}" rx="2"/>`;
+    if (edit) b += `<g class="bar-end${bar.y1 > bar.base + .1 ? " extended" : ""}" style="${pc(bar.p)}" data-drag="barend" data-msg="${esc(bar.req)}" data-end="${bar.caller ? "caller" : "callee"}">
+      <title>Drag to keep ${esc(pById[bar.p].name)} active longer</title>
+      <rect class="bar-hit" x="${bx - 5}" y="${bar.y1 - 7}" width="${BAR + 10}" height="14"/><rect class="bar-grip" x="${bx - 2}" y="${bar.y1 - 3}" width="${BAR + 4}" height="6" rx="3"/></g>`;
   });
 
   // combined fragments (alt), outer first; each header carries its decision switch
@@ -1720,6 +1748,7 @@ function startGesture(e, el) {
   gest = { kind: el.dataset.drag, lane: el.dataset.lane, id: el.dataset.msg || el.dataset.p, end: el.dataset.end,
     x0: e.clientX, y0: e.clientY, active: false, pointerId: e.pointerId, start: toDiag(e), alone: e.altKey };
   if (gest.kind === "reorder") { const m = byId[gest.id]; gest.block = m ? (gest.alone ? [m] : blockOf(m)) : []; gest.ex = new Set(gest.block.map(x => x.id)); }
+  if (gest.kind === "barend") gest.bar = (LAYOUT.bars || []).find(b => b.req === gest.id && !!b.caller === (gest.end === "caller"));
 }
 function ghostArrow(x1, x2, y, color) {
   const dir = x2 >= x1 ? 1 : -1;
@@ -1748,6 +1777,13 @@ function drawGhost(e) {
     if (ok) s += `<line class="ghost-target" style="${pc(to)}" x1="${cxOf(to)}" y1="0" x2="${cxOf(to)}" y2="${H}"/>`;
     const tip = ok ? cxOf(to) : d.x;
     s += gest.end === "to" ? ghostArrow(cxOf(fixed), tip, m._y, pc(m.from)) : ghostArrow(tip, cxOf(fixed), m._y, pc(ok ? to : m.from));
+  } else if (gest.kind === "barend") {
+    const t = barTarget(gest, d.y), bar = gest.bar;
+    if (bar) {
+      const bx = cxOf(bar.p) - BAR / 2 + bar.depth * NEST, y1 = t ? t._y : bar.base;
+      s += `<rect class="ghost-bar" style="${pc(bar.p)}" x="${bx}" y="${bar.y0}" width="${BAR}" height="${Math.max(2, y1 - bar.y0)}" rx="2"/>`;
+      s += `<text class="ghost-t" x="${bx + BAR + 8}" y="${y1 + 4}">${t ? `Active until step ${t._n || "·"} · ${esc(t.title)}` : "Back to its default end"}</text>`;
+    }
   } else if (gest.kind === "pmove") {
     const n = FLOW.participants.length, k = Math.min(n - 1, Math.max(0, Math.floor((d.x - G) / LANE)));
     const p = pById[gest.id], bw = LANE - 44;
@@ -1756,9 +1792,30 @@ function drawGhost(e) {
   }
   g.innerHTML = s; gh.innerHTML = sh;
 }
+/* The step a dragged bar end lands on: the last visible step at or above the pointer, after the bar's
+   default end and before the next flow divider. Null means "back to the default end". */
+function barTarget(g, y) {
+  const m = byId[g.id], bar = g.bar; if (!m || !bar) return null;
+  let best = null;
+  for (const x of VIS.slice(VIS.indexOf(m) + 1)) {
+    if (x.kind === "divider") break;
+    if (x._y > y + ROW / 2) break;
+    if (x._y > bar.base + .1) best = x;
+  }
+  return best;
+}
 function finishGesture(e) {
   const d = toDiag(e);
   $("ghostG").innerHTML = ""; $("ghostH").innerHTML = "";
+  if (gest.kind === "barend") {
+    const m = byId[gest.id]; if (!m || !gest.bar) return;
+    const key = gest.end === "caller" ? "callerTo" : "actTo", t = barTarget(gest, d.y), who = pById[gest.bar.p].name;
+    if ((t ? t.id : undefined) === m[key]) return;
+    if (t) m[key] = t.id; else delete m[key];
+    commit(); render();
+    toast(t ? `${who} stays active until step ${t._n || ""} (${t.title}).` : `${who}'s bar is back to its default end.`, "Undo", undo);
+    return;
+  }
   if (gest.kind === "lane") {
     const from = gest.lane, to = laneAt(d.x);
     if (!to || to === from) { toast("Drop on a different participant's lifeline to add a message."); return; }
@@ -2388,6 +2445,12 @@ function sideEditMessage(m) {
         : `${apiPicker(m)}<div class="row2 r-method">${fld("Method", inp("msg", "method", m.method || "", 'placeholder="POST"'))}${fld("Path or endpoint", inp("msg", "path", m.path || "", 'placeholder="/v1/…"'))}</div>
            ${m.kind === "request" ? (pair ? `<button class="pairlink" type="button" data-msg="${pair.id}"><span>Response · step ${pair._n}</span><b>${esc(pair.title)} &rarr;</b></button>` : `<button class="btn" type="button" data-act="add-response">+ Add response arrow</button>`) : ""}`}
       ${m.kind === "request" && Object.values(SDKS).some(x => x.vendor === runVendorOf(m)) ? fld("Customer screen", dropdown("msg", "sdk", [["", "No: send it through the API"], ...Object.entries(SDKS).filter(([, x]) => x.vendor === runVendorOf(m)).map(([k, x]) => [k, x.label])], sdkOf(m) || ""), "Runs this step for real in the browser, on a customer screen over the diagram") : ""}
+      ${m.kind !== "response" ? (() => {
+        const later = []; for (const x of VIS.slice(VIS.indexOf(m) + 1)) { if (x.kind === "divider") break; if (isMsg(x) || x.kind === "end") later.push([x.id, `Step ${x._n || "·"} · ${x.title}`]); }
+        const recv = pById[m.to] ? pById[m.to].name : "Receiver", call = pById[m.from] ? pById[m.from].name : "Caller";
+        const hasCallerBar = (LAYOUT.bars || []).some(b => b.caller && b.req === m.id);
+        return `<div class="row2">${fld(`${esc(recv)} active until`, dropdown("msg", "actTo", [["", m.kind === "request" ? "Its response" : "No bar"], ...later], m.actTo || ""))}${m.kind === "request" && hasCallerBar ? fld(`${esc(call)} active until`, dropdown("msg", "callerTo", [["", "Its response"], ...later], m.callerTo || "")) : ""}</div>`;
+      })() : ""}
       ${fld("Label on the diagram", inp("msg", "ep", m.ep || "", `placeholder="${esc(epText({ ...m, ep: undefined }) || "Shown under the arrow")}"`), "Leave empty to show the method and path")}
       <div class="row2">${fld("Section", inp("msg", "section", m.section || "", 'list="secList"'))}${fld("Branch", dropdown("msg", "alt", altOpts, altVal(m)))}</div>
       <datalist id="secList">${sections.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>
@@ -2711,6 +2774,7 @@ function setMsgField(m, f, v, el) {
     }
     case "webhook": case "ui": case "illustrative": if (v) m[f] = true; else delete m[f]; break;
     case "sdk": m.sdk = SDKS[v] ? v : ""; break;
+    case "actTo": case "callerTo": if (v && byId[v]) m[f] = v; else delete m[f]; break;
     case "pair": if (v) { m.pair = v; syncPair(m); } else delete m.pair; break;
     case "alt":
       if (v === "__new") {

@@ -191,13 +191,18 @@ card payment with 3D Secure, an issuer decision and a refund.
   is drawn). Anything that must not skip folded steps (Run the flow, totals)
   uses `VIS_ALL`. The selected step is unfolded automatically, except during a
   run.
+- **Idle participants** (nothing in `VIS` involves them) can be hidden in View
+  mode only (`state.hideIdle`, the button by the zoom controls). Columns are
+  placed by `pCol` (the drawn order, `COLS`), not `pIndex` (the data order);
+  `cxOf()` uses `pCol`. Edit mode always draws every participant, because
+  lane drags, moving participants and add-at-a-spot work on all lifelines.
 - `normalizeFlow()` is the only way data enters (storage, import, reset). It
   remaps ids, drops dangling references and breaks parent loops.
 
 ## Tests
 
 `npm test` builds, then runs four suites: `tests/editor.test.js` (the page in
-jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates for every API, empty branches, folding, reset to template, source links, the generated example, file import, caller bars and bar extension; 205 checks),
+jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates for every API, empty branches, folding, reset to template, source links, the generated example, file import, caller bars and bar extension, idle participants; 212 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
 the real magic link; 39), `tests/run.test.mjs` (the relay against a local fake
 vendor; 23) and `tests/client.test.mjs` (the real page against a

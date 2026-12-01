@@ -540,6 +540,24 @@ async function catalogTests() {
   ok(E("LAYOUT.bars.some(b => b.req === 'u1' && b.p === 'frontend' && b.y1 === byId.m1._y)"), "an async message can give its receiver a bar until a later step");
   E("state.sel = null; render()");
 
+  // hiding idle participants (View mode): fold the first flow, and the frontend has nothing left in view
+  E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.sel = null; state.focus = null; state.folded.clear(); state.hideIdle = false; state.mode = 'view'; commit(); render()");
+  ok(d.getElementById("idleBtn").hidden, "with everything in view there's nothing idle, so no button");
+  click(d.querySelector('#bodyG [data-act="fold"][data-k="flow:dv1"]'));
+  { const btn = d.getElementById("idleBtn");
+    ok(!btn.hidden && /Hide idle participants \(1\)/.test(btn.textContent) && /Merchant frontend/.test(btn.title), "folding the checkout flow leaves the frontend idle, and offers to hide it");
+    const backendX = E('cxOf("backend")'), n = E("FLOW.participants.length");
+    click(btn);
+    ok(E("COLS.length") === n - 1 && !E("COLS.some(p => p.id === 'frontend')") && E('cxOf("backend")') < backendX, "hiding it removes its column and moves the others over");
+    ok(!d.querySelector('#headG [data-p="frontend"]') && btn.getAttribute("aria-pressed") === "true" && /Show all participants/.test(btn.textContent), "its header box is gone, and the button now shows them all again");
+    click(d.getElementById("modeEdit"));
+    ok(E("COLS.length") === n && d.querySelector('#headG [data-p="frontend"]') && btn.hidden, "Edit mode always shows every participant");
+    click(d.getElementById("modeView"));
+    ok(E("COLS.length") === n - 1, "and back in View mode the setting still applies");
+    click(btn);
+    ok(E("COLS.length") === n && !E("state.hideIdle"), "Show all participants brings the column back"); }
+  E("state.folded.clear(); state.hideIdle = false; state.mode = 'edit'; render()");
+
   // start a new section at a step
   E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; commit(); render()");
   { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y"));

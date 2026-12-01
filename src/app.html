@@ -168,6 +168,9 @@ button { font: inherit; color: inherit; }
 .bar-grip { fill: var(--panel); stroke: var(--pc, var(--fg-2)); stroke-width: 1.5; opacity: 0; transition: opacity .12s; }
 .bar-end:hover .bar-grip, .bar-end.extended .bar-grip { opacity: 1; }
 .ghost-bar { fill: var(--pc, var(--fg-2)); opacity: .35; }
+.zoombar .idle-btn { width: auto; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+.zoombar .idle-btn[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.zoombar .idle-btn[hidden] { display: none; }
 .fold-t, .fold-row, .fold-flow { cursor: pointer; }
 .fold-t path, .fold-chev { fill: none; stroke: var(--fg-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fold-btn { fill: var(--panel); stroke: var(--line-2); }
@@ -690,6 +693,7 @@ pre.code { margin: 0; padding: 12px 14px; background: var(--code-bg); border-rad
         <button type="button" class="pct" id="pct" data-act="zoom-reset" title="Reset to 100%">100%</button>
         <button type="button" data-act="zoom-in" aria-label="Zoom in">+</button>
         <button type="button" data-act="zoom-fit" title="Fit width">Fit</button>
+        <button type="button" class="idle-btn" id="idleBtn" data-act="toggle-idle" aria-pressed="false" hidden>Hide idle participants</button>
       </div>
       <div class="hint" id="hint"></div>
     </div>
@@ -1158,8 +1162,8 @@ function normalizeFlow(f) {
 }
 /* ================= State ================= */
 let FLOW = null, loadedFromStorage = false;
-const state = { sel: null, focus: null, choice: {}, mode: "view", saved: "example", importOpen: false, folded: new Set() };
-let VIS = [], VIS_ALL = [], FOLDS = [], byId = {}, pById = {}, pIndex = {};
+const state = { sel: null, focus: null, choice: {}, mode: "view", saved: "example", importOpen: false, folded: new Set(), hideIdle: false };
+let VIS = [], VIS_ALL = [], FOLDS = [], COLS = [], IDLE = [], byId = {}, pById = {}, pIndex = {}, pCol = {};
 let hist = [], hIdx = -1, resetArmed = 0, lastSideKey = "";
 let LAYOUT = { secs: [], frames: [], groups: {}, addTop: null };
 let anchorsApi = null, commentMode = false, threadList = [], composerAnchor = null, placeQueued = false;
@@ -1191,7 +1195,8 @@ const depthAt = (m, i) => { const p = pathOf(m && m.alt)[i]; return p ? p.d : nu
 function branchLabel(alt) {
   return pathOf(alt).map(p => { const d = decById(p.d), o = d.options.find(x => x.id === p.o); return `${d.question.replace(/\?$/, "")} → ${o.label}`; }).join(" › ");
 }
-const cxOf = id => G + LANE * (pIndex[id] + 0.5);
+// Column position. pCol is the drawn order, which skips idle participants when they're hidden (View mode only).
+const cxOf = id => G + LANE * ((pCol[id] ?? pIndex[id]) + 0.5);
 function uniqueId(pre) { let id; do { id = newId(pre); } while (byId[id] || pById[id] || FLOW.groups.some(g => g.id === id) || FLOW.decisions.some(d => d.id === id || d.options.some(o => o.id === id))); return id; }
 
 function rebuild() {
@@ -1251,6 +1256,28 @@ function computeVisible() {
     VIS.push(m);
   }
   FOLDS.forEach(f => { f.item.count = f.count; f.item.items = f.items; });
+  // Idle participants: nothing drawn involves them (their steps are folded away, or in a branch not shown).
+  // In View mode they can be hidden to give the rest the width. Edit mode always shows every column,
+  // since adding and moving steps works on all lifelines.
+  const active = new Set();
+  for (const m of VIS) { if (isMsg(m)) { active.add(m.from); active.add(m.to); } else if (m.at) active.add(m.at); }
+  IDLE = FLOW.participants.filter(p => !active.has(p.id));
+  const hide = state.hideIdle && state.mode === "view" && IDLE.length && active.size > 0;
+  COLS = hide ? FLOW.participants.filter(p => active.has(p.id)) : FLOW.participants;
+  pCol = Object.fromEntries(COLS.map((p, i) => [p.id, i]));
+  if (hide && state.focus && !active.has(state.focus)) state.focus = null;
+}
+function toggleIdle() {
+  state.hideIdle = !state.hideIdle;
+  render(); fit();
+}
+function paintIdleBtn() {
+  const b = $("idleBtn"); if (!b) return;
+  const on = state.hideIdle && state.mode === "view" && COLS.length < FLOW.participants.length;
+  b.hidden = state.mode !== "view" || (!on && !IDLE.length);
+  b.textContent = on ? `Show all participants` : `Hide idle participants (${IDLE.length})`;
+  b.setAttribute("aria-pressed", String(on));
+  b.title = on ? "Bring back the columns with nothing in view" : `Hide ${IDLE.map(p => p.name).join(", ")}: nothing in view involves them`;
 }
 function toggleFold(key) {
   if (!key) return;
@@ -1313,7 +1340,7 @@ function markPath(tone, sx, ty) {
 }
 
 function renderCanvas() {
-  const P = FLOW.participants, n = P.length, edit = state.mode === "edit";
+  const P = COLS.length ? COLS : FLOW.participants, n = P.length, edit = state.mode === "edit";
   const laneEnd = G + LANE * n;
   W = laneEnd + 8 + (edit ? PADD_W : 0);
   const FX = 52, FX2 = Math.max(laneEnd + 4, FX + 560);
@@ -2758,7 +2785,7 @@ function renderTop() {
   if (typeof renderAccountBar === "function") renderAccountBar();
 }
 
-function render() { rebuild(); computeVisible(); renderCanvas(); renderSide(); renderTop(); renderTool(); }
+function render() { rebuild(); computeVisible(); renderCanvas(); renderSide(); renderTop(); renderTool(); paintIdleBtn(); }
 
 /* ================= Sidebar field editing ================= */
 function setMsgField(m, f, v, el) {
@@ -2977,6 +3004,7 @@ function onActivate(e) {
     case "copy": copyBody(t); break;
     case "choose": setChoice(t.dataset.d, t.dataset.v); break;
     case "fold": toggleFold(t.dataset.k); break;
+    case "toggle-idle": toggleIdle(); break;
     case "mode": setMode(t.dataset.v); break;
     case "theme": toggleTheme(); break;
     case "undo": undo(); break;

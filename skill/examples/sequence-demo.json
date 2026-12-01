@@ -1,0 +1,1293 @@
+{
+ "version": 1,
+ "title": "Sequence Demo: how it works",
+ "summary": "Generated from this repo with the sequence-demo-map skill. Four journeys: signing in with an email link, opening and autosaving a demo (with save conflicts), inviting someone, and sending a step to a real API through the relay.",
+ "repo": "https://github.com/gtfoo/sequence-demo",
+ "ref": "f5d9aa79c1703b565ccaf8cc76ceae1f6ae39406",
+ "groups": [
+  {
+   "id": "app",
+   "label": "Sequence Demo"
+  }
+ ],
+ "participants": [
+  {
+   "id": "you",
+   "name": "You",
+   "sub": "Presales person",
+   "color": "slate",
+   "checklist": [
+    "Signs in with an email link",
+    "Builds and edits demos",
+    "Sends steps with their own test keys"
+   ]
+  },
+  {
+   "id": "page",
+   "name": "Browser",
+   "sub": "src/app.html",
+   "color": "blue",
+   "group": "app",
+   "role": "The whole app is one page",
+   "desc": "Draws and edits the diagram, keeps API keys in this browser's storage, autosaves to the API when signed in.",
+   "checklist": [
+    "One HTML file: markup, CSS and script",
+    "Keys stay in localStorage",
+    "Autosaves 1.2 s after the last edit"
+   ]
+  },
+  {
+   "id": "api",
+   "name": "API",
+   "sub": "Express + Auth.js, server/",
+   "color": "teal",
+   "group": "app",
+   "role": "Small API on port 3007",
+   "desc": "Sign-in, demos and sharing, and the relay that forwards Send requests.",
+   "checklist": [
+    "Auth.js email links and passkeys",
+    "roleFor() decides owner, editor, viewer",
+    "Relay with an allowlist of vendor hosts"
+   ]
+  },
+  {
+   "id": "db",
+   "name": "SQLite",
+   "sub": "users, demos, members",
+   "color": "amber",
+   "group": "app",
+   "checklist": [
+    "better-sqlite3 in DATA_DIR",
+    "Optimistic versioning on demos"
+   ]
+  },
+  {
+   "id": "resend",
+   "name": "Resend",
+   "sub": "Email",
+   "color": "pink",
+   "checklist": [
+    "Sign-in links",
+    "Invitation emails"
+   ]
+  },
+  {
+   "id": "mate",
+   "name": "Teammate",
+   "sub": "Invited person",
+   "color": "slate"
+  },
+  {
+   "id": "vendor",
+   "name": "Vendor API",
+   "sub": "Stripe, Claude, OpenAI…",
+   "color": "violet",
+   "api": "stripe",
+   "checklist": [
+    "Called only through the relay",
+    "With the user's own key"
+   ]
+  }
+ ],
+ "decisions": [
+  {
+   "id": "link",
+   "question": "Link still valid?",
+   "options": [
+    {
+     "id": "ok",
+     "label": "Valid",
+     "guard": "token found, not expired",
+     "tone": "ok",
+     "desc": "The token is used up and a session starts."
+    },
+    {
+     "id": "bad",
+     "label": "Expired or used",
+     "guard": "no token",
+     "tone": "bad",
+     "desc": "Auth.js sends the browser to the sign-in error page."
+    }
+   ]
+  },
+  {
+   "id": "ver",
+   "question": "Version still current?",
+   "options": [
+    {
+     "id": "same",
+     "label": "Current",
+     "guard": "version matches",
+     "tone": "ok",
+     "desc": "Saved; the version goes up by one."
+    },
+    {
+     "id": "stale",
+     "label": "Someone saved first",
+     "guard": "409",
+     "tone": "bad",
+     "desc": "Nothing is overwritten; you choose what happens."
+    }
+   ]
+  },
+  {
+   "id": "allowed",
+   "question": "Allowed?",
+   "options": [
+    {
+     "id": "yes",
+     "label": "Forwarded",
+     "guard": "vendor host, within limits",
+     "tone": "ok",
+     "desc": "The request goes to the vendor with your key."
+    },
+    {
+     "id": "no",
+     "label": "Refused",
+     "guard": "host, port or rate limit",
+     "tone": "bad",
+     "desc": "Nothing leaves the server."
+    }
+   ]
+  }
+ ],
+ "messages": [
+  {
+   "id": "f1",
+   "kind": "divider",
+   "title": "Sign in with an email link",
+   "note": "Passwordless: Auth.js emails a one-time link through Resend; clicking it sets a session cookie."
+  },
+  {
+   "id": "a1",
+   "kind": "async",
+   "from": "you",
+   "to": "page",
+   "title": "Enter your email",
+   "section": "Ask for a link",
+   "source": "src/app.html:3355-3358",
+   "ui": true,
+   "method": "User action",
+   "path": "types an email, presses Email me a link",
+   "ep": "Email me a link",
+   "format": "fields",
+   "body": [
+    [
+     "Email",
+     "alex@example.com"
+    ]
+   ]
+  },
+  {
+   "id": "a2",
+   "kind": "request",
+   "from": "page",
+   "to": "api",
+   "title": "Get a CSRF token",
+   "section": "Ask for a link",
+   "source": "src/app.html:3289",
+   "method": "GET",
+   "path": "/api/auth/csrf",
+   "format": "none",
+   "note": "Auth.js only accepts sign-in form posts that carry this token, so another site can't trigger emails."
+  },
+  {
+   "id": "a2r",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "CSRF token",
+   "section": "Ask for a link",
+   "source": "server/index.mjs:35",
+   "status": "200 OK",
+   "pair": "a2",
+   "body": {
+    "csrfToken": "5f8c1e…"
+   }
+  },
+  {
+   "id": "a3",
+   "kind": "request",
+   "from": "page",
+   "to": "api",
+   "title": "Ask for a sign-in link",
+   "section": "Ask for a link",
+   "source": "src/app.html:3290-3294, src/app.html:3360",
+   "method": "POST",
+   "path": "/api/auth/signin/resend",
+   "format": "form",
+   "headers": {
+    "Content-Type": "application/x-www-form-urlencoded",
+    "X-Auth-Return-Redirect": "1"
+   },
+   "body": [
+    [
+     "email",
+     "alex@example.com"
+    ],
+    [
+     "callbackUrl",
+     "https://sequence-demo.gtfoo.com/"
+    ],
+    [
+     "csrfToken",
+     "5f8c1e…"
+    ]
+   ],
+   "note": "X-Auth-Return-Redirect makes Auth.js answer with JSON instead of redirecting, so the page stays put and shows Check your email."
+  },
+  {
+   "id": "a4",
+   "kind": "request",
+   "from": "api",
+   "to": "db",
+   "title": "Store a one-time token",
+   "section": "Ask for a link",
+   "source": "server/auth.mjs:68-70",
+   "method": "SQL",
+   "path": "INSERT INTO verification_tokens",
+   "format": "fields",
+   "body": [
+    [
+     "identifier",
+     "alex@example.com"
+    ],
+    [
+     "token",
+     "(hashed by Auth.js)"
+    ],
+    [
+     "expires",
+     "now + 15 minutes"
+    ]
+   ],
+   "note": "The link is valid for 15 minutes (LINK_MINUTES) and works once."
+  },
+  {
+   "id": "a4r",
+   "kind": "response",
+   "from": "db",
+   "to": "api",
+   "title": "Stored",
+   "section": "Ask for a link",
+   "source": "server/auth.mjs:70",
+   "status": "ok",
+   "pair": "a4",
+   "format": "none"
+  },
+  {
+   "id": "a5",
+   "kind": "request",
+   "from": "api",
+   "to": "resend",
+   "title": "Send the email",
+   "section": "Ask for a link",
+   "source": "server/auth.mjs:114-117, server/email.mjs:73-77",
+   "method": "POST",
+   "path": "https://api.resend.com/emails",
+   "ep": "POST api.resend.com/emails",
+   "headers": {
+    "Authorization": "Bearer re_…",
+    "Content-Type": "application/json"
+   },
+   "body": {
+    "from": "Sequence Demo <login@gtfoo.com>",
+    "to": "alex@example.com",
+    "subject": "Your sign-in link for sequence-demo.gtfoo.com",
+    "html": "<p>…</p>",
+    "text": "Sign in: https://sequence-demo.gtfoo.com/api/auth/callback/resend?token=…&email=…"
+   },
+   "note": "Auth.js calls sendVerificationRequest, which builds the message (signInEmail) and posts it to Resend with the shared Resend key."
+  },
+  {
+   "id": "a5r",
+   "kind": "response",
+   "from": "resend",
+   "to": "api",
+   "title": "Accepted",
+   "section": "Ask for a link",
+   "source": "server/email.mjs:73",
+   "status": "200 OK",
+   "pair": "a5",
+   "body": {
+    "id": "4ef9a417-02e9-4d39-ad75-9611e0fcc33c"
+   }
+  },
+  {
+   "id": "a3r",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "Check your email",
+   "section": "Ask for a link",
+   "source": "server/index.mjs:35, src/app.html:3361-3362",
+   "status": "200 OK",
+   "pair": "a3",
+   "body": {
+    "url": "https://sequence-demo.gtfoo.com/signin/check-email"
+   }
+  },
+  {
+   "id": "a6",
+   "kind": "async",
+   "from": "resend",
+   "to": "you",
+   "title": "Sign-in email arrives",
+   "section": "Open the link",
+   "source": "server/email.mjs:36-46",
+   "method": "Email",
+   "path": "Your sign-in link for sequence-demo.gtfoo.com",
+   "ep": "email",
+   "format": "fields",
+   "body": [
+    [
+     "Subject",
+     "Your sign-in link for sequence-demo.gtfoo.com"
+    ],
+    [
+     "Button",
+     "Sign in (valid 15 minutes)"
+    ]
+   ]
+  },
+  {
+   "id": "a7",
+   "kind": "request",
+   "from": "page",
+   "to": "api",
+   "title": "Open the link",
+   "section": "Open the link",
+   "source": "server/index.mjs:35",
+   "method": "GET",
+   "path": "/api/auth/callback/resend?token=…&email=alex%40example.com",
+   "ep": "GET /api/auth/callback/resend",
+   "format": "none",
+   "note": "Clicking the link opens this URL in the browser; Auth.js handles it."
+  },
+  {
+   "id": "a8",
+   "kind": "request",
+   "from": "api",
+   "to": "db",
+   "title": "Use up the token",
+   "section": "Open the link",
+   "source": "server/auth.mjs:72-79",
+   "method": "SQL",
+   "path": "SELECT, then DELETE FROM verification_tokens",
+   "ep": "SELECT + DELETE token",
+   "format": "fields",
+   "body": [
+    [
+     "identifier",
+     "alex@example.com"
+    ],
+    [
+     "token",
+     "(from the link)"
+    ]
+   ],
+   "note": "Read and deleted in one transaction, so the link can't be used twice."
+  },
+  {
+   "id": "a8r",
+   "kind": "response",
+   "from": "db",
+   "to": "api",
+   "title": "Token row, or nothing",
+   "section": "Open the link",
+   "source": "server/auth.mjs:75-78",
+   "status": "row",
+   "pair": "a8",
+   "body": {
+    "identifier": "alex@example.com",
+    "expires": "2026-12-01T10:15:00Z"
+   }
+  },
+  {
+   "id": "a9",
+   "kind": "request",
+   "from": "api",
+   "to": "db",
+   "title": "Find or create the user",
+   "section": "Signed in",
+   "source": "server/auth.mjs:43-47, server/auth.mjs:50",
+   "alt": {
+    "d": "link",
+    "o": "ok"
+   },
+   "method": "SQL",
+   "path": "SELECT * FROM users WHERE email = ?",
+   "ep": "find user (insert if new)",
+   "format": "fields",
+   "body": [
+    [
+     "email",
+     "alex@example.com"
+    ]
+   ],
+   "note": "First sign-in creates the account (createUser); there's no separate sign-up."
+  },
+  {
+   "id": "a9r",
+   "kind": "response",
+   "from": "db",
+   "to": "api",
+   "title": "User",
+   "section": "Signed in",
+   "source": "server/auth.mjs:50",
+   "alt": {
+    "d": "link",
+    "o": "ok"
+   },
+   "status": "row",
+   "pair": "a9",
+   "body": {
+    "id": "6f1c…",
+    "email": "alex@example.com"
+   }
+  },
+  {
+   "id": "a10",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "Session cookie, back to the app",
+   "section": "Signed in",
+   "source": "server/auth.mjs:152-158",
+   "alt": {
+    "d": "link",
+    "o": "ok"
+   },
+   "status": "302 Found",
+   "pair": "a7",
+   "headers": {
+    "Set-Cookie": "__Secure-authjs.session-token=eyJ…; HttpOnly; Secure; SameSite=Lax",
+    "Location": "/"
+   },
+   "format": "none",
+   "note": "The session is a signed JWT in a cookie, carrying the user id and a token version: Sign out everywhere bumps the version and old cookies stop working."
+  },
+  {
+   "id": "a11",
+   "kind": "request",
+   "from": "page",
+   "to": "api",
+   "title": "Who am I?",
+   "section": "Signed in",
+   "source": "src/app.html:3301, server/index.mjs:37-40",
+   "alt": {
+    "d": "link",
+    "o": "ok"
+   },
+   "method": "GET",
+   "path": "/api/me",
+   "format": "none"
+  },
+  {
+   "id": "a11r",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "Signed-in user",
+   "section": "Signed in",
+   "source": "server/index.mjs:37-40",
+   "alt": {
+    "d": "link",
+    "o": "ok"
+   },
+   "status": "200 OK",
+   "pair": "a11",
+   "body": {
+    "auth": true,
+    "passkeys": true,
+    "user": {
+     "id": "6f1c…",
+     "email": "alex@example.com"
+    }
+   },
+   "note": "The page shows Home (your demos) once this answers."
+  },
+  {
+   "id": "a12",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "Link expired or used",
+   "section": "Not signed in",
+   "source": "server/auth.mjs:150",
+   "alt": {
+    "d": "link",
+    "o": "bad"
+   },
+   "status": "302 Found",
+   "pair": "a7",
+   "headers": {
+    "Location": "/signin/error?error=Verification"
+   },
+   "format": "none"
+  },
+  {
+   "id": "a13",
+   "kind": "end",
+   "at": "you",
+   "title": "Ask for a new link",
+   "section": "Not signed in",
+   "alt": {
+    "d": "link",
+    "o": "bad"
+   }
+  },
+  {
+   "id": "f2",
+   "kind": "divider",
+   "title": "Open a demo and autosave it",
+   "note": "Saves carry the version they started from, so two people editing never overwrite each other silently."
+  },
+  {
+   "id": "b1",
+   "kind": "request",
+   "from": "page",
+   "to": "api",
+   "title": "List my demos",
+   "section": "Open",
+   "source": "src/app.html:4057-4058, server/demos.mjs:98-107",
+   "method": "GET",
+   "path": "/api/demos",
+   "format": "none"
+  },
+  {
+   "id": "b2",
+   "kind": "request",
+   "from": "api",
+   "to": "db",
+   "title": "Read owned and shared demos",
+   "section": "Open",
+   "source": "server/demos.mjs:100-104",
+   "method": "SQL",
+   "path": "SELECT … FROM demos / demo_members",
+   "ep": "owned + shared",
+   "format": "fields",
+   "body": [
+    [
+     "owner_id",
+     "6f1c…"
+    ],
+    [
+     "member email",
+     "alex@example.com"
+    ]
+   ]
+  },
+  {
+   "id": "b2r",
+   "kind": "response",
+   "from": "db",
+   "to": "api",
+   "title": "Rows",
+   "section": "Open",
+   "source": "server/demos.mjs:100-104",
+   "status": "rows",
+   "pair": "b2",
+   "format": "none"
+  },
+  {
+   "id": "b1r",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "Demo cards",
+   "section": "Open",
+   "source": "server/demos.mjs:106, server/demos.mjs:58",
+   "status": "200 OK",
+   "pair": "b1",
+   "body": {
+    "owned": [
+     {
+      "id": "k3v9q2",
+      "title": "Card payment with Stripe",
+      "role": "owner",
+      "version": 7,
+      "visibility": "private",
+      "thumb": {
+       "p": [
+        [
+         "Customer",
+         "slate"
+        ],
+        [
+         "Merchant frontend",
+         "blue"
+        ],
+        "…"
+       ],
+       "m": [
+        [
+         0,
+         1,
+         2
+        ],
+        [
+         1,
+         2,
+         0
+        ],
+        "…"
+       ],
+       "n": 38
+      }
+     }
+    ],
+    "shared": []
+   },
+   "note": "Each card carries a small outline (thumbOf: up to 8 participants and the first 16 arrows) so Home can draw a thumbnail without loading the whole demo."
+  },
+  {
+   "id": "b3",
+   "kind": "async",
+   "from": "you",
+   "to": "page",
+   "title": "Open a demo",
+   "section": "Open",
+   "source": "src/app.html:3429",
+   "ui": true,
+   "method": "User action",
+   "path": "clicks a card",
+   "ep": "clicks a card",
+   "format": "fields",
+   "body": [
+    [
+     "Card",
+     "Card payment with Stripe"
+    ]
+   ]
+  },
+  {
+   "id": "b4",
+   "kind": "request",
+   "from": "page",
+   "to": "api",
+   "title": "Load the demo",
+   "section": "Open",
+   "source": "src/app.html:3431, server/demos.mjs:119-126",
+   "method": "GET",
+   "path": "/api/demos/k3v9q2",
+   "ep": "GET /api/demos/:id",
+   "format": "none",
+   "note": "Not found and not allowed look the same (404), so demo ids can't be probed."
+  },
+  {
+   "id": "b5",
+   "kind": "request",
+   "from": "api",
+   "to": "db",
+   "title": "Read it and decide my role",
+   "section": "Open",
+   "source": "server/demos.mjs:95, server/demos.mjs:32",
+   "method": "SQL",
+   "path": "SELECT * FROM demos WHERE id = ?",
+   "ep": "load + roleFor()",
+   "format": "fields",
+   "body": [
+    [
+     "id",
+     "k3v9q2"
+    ]
+   ],
+   "note": "roleFor() is the only place that decides owner, editor or viewer."
+  },
+  {
+   "id": "b5r",
+   "kind": "response",
+   "from": "db",
+   "to": "api",
+   "title": "Demo row",
+   "section": "Open",
+   "source": "server/demos.mjs:95",
+   "status": "row",
+   "pair": "b5",
+   "format": "none"
+  },
+  {
+   "id": "b4r",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "The demo",
+   "section": "Open",
+   "source": "server/demos.mjs:125",
+   "status": "200 OK",
+   "pair": "b4",
+   "body": {
+    "id": "k3v9q2",
+    "title": "Card payment with Stripe",
+    "role": "owner",
+    "version": 7,
+    "visibility": "private",
+    "data": {
+     "version": 1,
+     "participants": [
+      "…"
+     ],
+     "messages": [
+      "…"
+     ]
+    }
+   }
+  },
+  {
+   "id": "b6",
+   "kind": "async",
+   "from": "you",
+   "to": "page",
+   "title": "Edit the diagram",
+   "section": "Autosave",
+   "source": "src/app.html:3458-3461",
+   "ui": true,
+   "method": "User action",
+   "path": "drags, renames, adds steps",
+   "ep": "edits",
+   "format": "fields",
+   "body": [
+    [
+     "Change",
+     "Renames step 3"
+    ]
+   ],
+   "note": "Each change waits 1.2 seconds (debounceMs) for more edits, then saves once."
+  },
+  {
+   "id": "b7",
+   "kind": "request",
+   "from": "page",
+   "to": "api",
+   "title": "Save with the version I started from",
+   "section": "Autosave",
+   "source": "src/app.html:3468, server/demos.mjs:128-140",
+   "method": "PUT",
+   "path": "/api/demos/k3v9q2",
+   "ep": "PUT /api/demos/:id",
+   "body": {
+    "data": {
+     "version": 1,
+     "title": "Card payment with Stripe",
+     "messages": [
+      "…"
+     ]
+    },
+    "title": "Card payment with Stripe",
+    "version": 7
+   }
+  },
+  {
+   "id": "b8",
+   "kind": "request",
+   "from": "api",
+   "to": "db",
+   "title": "Write it, bump the version",
+   "section": "Saved",
+   "source": "server/demos.mjs:137-138",
+   "alt": {
+    "d": "ver",
+    "o": "same"
+   },
+   "method": "SQL",
+   "path": "UPDATE demos SET … version = version + 1 WHERE id = ? AND version = ?",
+   "ep": "UPDATE … AND version = 7",
+   "format": "fields",
+   "body": [
+    [
+     "version",
+     "7 → 8"
+    ]
+   ]
+  },
+  {
+   "id": "b8r",
+   "kind": "response",
+   "from": "db",
+   "to": "api",
+   "title": "Updated",
+   "section": "Saved",
+   "source": "server/demos.mjs:137-138",
+   "alt": {
+    "d": "ver",
+    "o": "same"
+   },
+   "status": "1 row",
+   "pair": "b8",
+   "format": "none"
+  },
+  {
+   "id": "b7r",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "Saved",
+   "section": "Saved",
+   "source": "server/demos.mjs:139, src/app.html:3470",
+   "alt": {
+    "d": "ver",
+    "o": "same"
+   },
+   "status": "200 OK",
+   "pair": "b7",
+   "body": {
+    "id": "k3v9q2",
+    "version": 8
+   }
+  },
+  {
+   "id": "b9",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "Someone saved a newer version",
+   "section": "Conflict",
+   "source": "server/demos.mjs:134, src/app.html:3471",
+   "alt": {
+    "d": "ver",
+    "o": "stale"
+   },
+   "status": "409 Conflict",
+   "pair": "b7",
+   "body": {
+    "error": "someone saved a newer version",
+    "version": 9,
+    "updated_at": "2026-12-01T09:58:12Z"
+   }
+  },
+  {
+   "id": "b10",
+   "kind": "async",
+   "from": "page",
+   "to": "you",
+   "title": "Choose: copy mine or load theirs",
+   "section": "Conflict",
+   "source": "src/app.html:3482-3485",
+   "alt": {
+    "d": "ver",
+    "o": "stale"
+   },
+   "ui": true,
+   "method": "Screen",
+   "path": "dialog",
+   "ep": "conflict dialog",
+   "format": "fields",
+   "body": [
+    [
+     "Save mine as a copy",
+     "keeps your edits as a new demo"
+    ],
+    [
+     "Load their version",
+     "discards your unsaved edits"
+    ]
+   ],
+   "note": "Never a silent overwrite."
+  },
+  {
+   "id": "f3",
+   "kind": "divider",
+   "title": "Invite someone to a demo",
+   "note": "The owner adds a person by email as viewer or editor; they get an email with the link."
+  },
+  {
+   "id": "c1",
+   "kind": "async",
+   "from": "you",
+   "to": "page",
+   "title": "Invite by email",
+   "section": "Invite",
+   "source": "src/app.html:3886-3888",
+   "ui": true,
+   "method": "User action",
+   "path": "Share → types an email, picks Can edit",
+   "ep": "Share → Invite",
+   "format": "fields",
+   "body": [
+    [
+     "Email",
+     "sam@example.com"
+    ],
+    [
+     "Role",
+     "Can edit"
+    ]
+   ]
+  },
+  {
+   "id": "c2",
+   "kind": "request",
+   "from": "page",
+   "to": "api",
+   "title": "Add the member",
+   "section": "Invite",
+   "source": "src/app.html:3888, server/demos.mjs:184-191",
+   "method": "POST",
+   "path": "/api/demos/k3v9q2/members",
+   "ep": "POST /api/demos/:id/members",
+   "body": {
+    "email": "sam@example.com",
+    "role": "editor"
+   },
+   "note": "Only the owner can share; the server checks the role again."
+  },
+  {
+   "id": "c3",
+   "kind": "request",
+   "from": "api",
+   "to": "db",
+   "title": "Save the membership",
+   "section": "Invite",
+   "source": "server/demos.mjs:195-196",
+   "method": "SQL",
+   "path": "INSERT INTO demo_members … ON CONFLICT DO UPDATE",
+   "ep": "INSERT demo_members",
+   "format": "fields",
+   "body": [
+    [
+     "email",
+     "sam@example.com"
+    ],
+    [
+     "role",
+     "editor"
+    ]
+   ]
+  },
+  {
+   "id": "c3r",
+   "kind": "response",
+   "from": "db",
+   "to": "api",
+   "title": "Saved",
+   "section": "Invite",
+   "source": "server/demos.mjs:195-196",
+   "status": "ok",
+   "pair": "c3",
+   "format": "none"
+  },
+  {
+   "id": "c4",
+   "kind": "request",
+   "from": "api",
+   "to": "resend",
+   "title": "Email the invitation",
+   "section": "Invite",
+   "source": "server/demos.mjs:203, server/email.mjs:73-77",
+   "method": "POST",
+   "path": "https://api.resend.com/emails",
+   "ep": "POST api.resend.com/emails",
+   "headers": {
+    "Authorization": "Bearer re_…",
+    "Content-Type": "application/json"
+   },
+   "body": {
+    "to": "sam@example.com",
+    "subject": "alex@example.com shared \"Card payment with Stripe\" with you"
+   },
+   "note": "At most 50 invitation emails a day per person (send_log); past that the member is still added and the page suggests sharing the link."
+  },
+  {
+   "id": "c4r",
+   "kind": "response",
+   "from": "resend",
+   "to": "api",
+   "title": "Accepted",
+   "section": "Invite",
+   "source": "server/email.mjs:73",
+   "status": "200 OK",
+   "pair": "c4",
+   "body": {
+    "id": "9b3e…"
+   }
+  },
+  {
+   "id": "c5",
+   "kind": "request",
+   "from": "api",
+   "to": "db",
+   "title": "Count it toward the daily limit",
+   "section": "Invite",
+   "source": "server/demos.mjs:204",
+   "method": "SQL",
+   "path": "INSERT INTO send_log",
+   "format": "fields",
+   "body": [
+    [
+     "kind",
+     "invite"
+    ]
+   ]
+  },
+  {
+   "id": "c5r",
+   "kind": "response",
+   "from": "db",
+   "to": "api",
+   "title": "Logged",
+   "section": "Invite",
+   "source": "server/demos.mjs:204",
+   "status": "ok",
+   "pair": "c5",
+   "format": "none"
+  },
+  {
+   "id": "c2r",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "Invited",
+   "section": "Invite",
+   "source": "server/demos.mjs:209",
+   "status": "201 Created",
+   "pair": "c2",
+   "body": {
+    "email": "sam@example.com",
+    "role": "editor",
+    "emailed": true,
+    "emailError": null
+   }
+  },
+  {
+   "id": "c6",
+   "kind": "async",
+   "from": "resend",
+   "to": "mate",
+   "title": "Invitation arrives",
+   "section": "Teammate opens it",
+   "source": "server/email.mjs:49-60",
+   "method": "Email",
+   "path": "alex@example.com shared a demo with you",
+   "ep": "email",
+   "format": "fields",
+   "body": [
+    [
+     "Button",
+     "Open the demo: https://sequence-demo.gtfoo.com/d/k3v9q2"
+    ]
+   ]
+  },
+  {
+   "id": "c6b",
+   "kind": "async",
+   "ui": true,
+   "from": "mate",
+   "to": "page",
+   "title": "Click Open the demo",
+   "section": "Teammate opens it",
+   "source": "server/index.mjs:78-85",
+   "method": "User action",
+   "path": "opens /d/k3v9q2 in their browser",
+   "ep": "opens the link",
+   "format": "fields",
+   "body": [
+    [
+     "Link",
+     "https://sequence-demo.gtfoo.com/d/k3v9q2"
+    ]
+   ],
+   "note": "Their own browser loads the same page; the server answers /d/:id with the app."
+  },
+  {
+   "id": "c7",
+   "kind": "request",
+   "from": "page",
+   "to": "api",
+   "title": "Open the demo as an editor",
+   "section": "Teammate opens it",
+   "source": "server/demos.mjs:119-126, server/demos.mjs:32",
+   "method": "GET",
+   "path": "/api/demos/k3v9q2",
+   "ep": "GET /api/demos/:id",
+   "format": "none",
+   "note": "This is the teammate's browser. After they sign in with the invited address, roleFor() finds the membership and answers editor."
+  },
+  {
+   "id": "c7r",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "The demo, role editor",
+   "section": "Teammate opens it",
+   "source": "server/demos.mjs:125",
+   "status": "200 OK",
+   "pair": "c7",
+   "body": {
+    "id": "k3v9q2",
+    "role": "editor",
+    "version": 8
+   }
+  },
+  {
+   "id": "f4",
+   "kind": "divider",
+   "title": "Send a step to a real API",
+   "note": "The relay forwards one request with your own key, which stays in your browser and is never stored or logged."
+  },
+  {
+   "id": "d1",
+   "kind": "async",
+   "from": "you",
+   "to": "page",
+   "title": "Press Send",
+   "section": "Build the request",
+   "source": "src/app.html:4349",
+   "ui": true,
+   "method": "User action",
+   "path": "Send to Stripe on step 3",
+   "ep": "Send",
+   "format": "fields",
+   "body": [
+    [
+     "Step",
+     "Create PaymentIntent"
+    ]
+   ]
+  },
+  {
+   "id": "d2",
+   "kind": "request",
+   "from": "page",
+   "to": "api",
+   "title": "Relay this request",
+   "section": "Build the request",
+   "source": "src/app.html:4306-4347, src/app.html:4364, server/run.mjs:85-99",
+   "method": "POST",
+   "path": "/api/run",
+   "body": {
+    "vendor": "stripe",
+    "method": "POST",
+    "url": "https://api.stripe.com/v1/payment_intents",
+    "headers": {
+     "Authorization": "Bearer sk_test_…",
+     "Idempotency-Key": "3f1b…",
+     "Content-Type": "application/x-www-form-urlencoded"
+    },
+    "body": "amount=4999&currency=usd&automatic_payment_methods%5Benabled%5D=true"
+   },
+   "note": "buildRun() adds your key from this browser's storage and swaps example ids for live ones from earlier steps. Browsers can't call most vendor APIs directly (CORS), hence the relay."
+  },
+  {
+   "id": "d3",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "Refused",
+   "section": "Refused",
+   "source": "server/run.mjs:100-101, server/run.mjs:113-114",
+   "alt": {
+    "d": "allowed",
+    "o": "no"
+   },
+   "status": "400",
+   "pair": "d2",
+   "body": {
+    "error": "evil.example isn't one of stripe's API hosts (api.stripe.com)"
+   },
+   "note": "Only https to the vendor's own hosts; private addresses, other ports and over-limit users (30 a minute, 500 a day, 2 at once) are refused."
+  },
+  {
+   "id": "d4",
+   "kind": "request",
+   "from": "api",
+   "to": "vendor",
+   "title": "Forward it with your key",
+   "section": "Forward",
+   "source": "server/run.mjs:118",
+   "alt": {
+    "d": "allowed",
+    "o": "yes"
+   },
+   "method": "POST",
+   "path": "https://api.stripe.com/v1/payment_intents",
+   "ep": "POST api.stripe.com/v1/payment_intents",
+   "headers": {
+    "Authorization": "Bearer sk_test_…",
+    "User-Agent": "SequenceDemo/1.0 (+https://sequence-demo.gtfoo.com)"
+   },
+   "format": "form",
+   "body": [
+    [
+     "amount",
+     "4999"
+    ],
+    [
+     "currency",
+     "usd"
+    ]
+   ],
+   "note": "Cookies and forwarding headers are dropped; redirects come back unfollowed; 60 s and 5 MB caps."
+  },
+  {
+   "id": "d4r",
+   "kind": "response",
+   "from": "vendor",
+   "to": "api",
+   "title": "Vendor's answer",
+   "section": "Forward",
+   "source": "server/run.mjs:118-136",
+   "alt": {
+    "d": "allowed",
+    "o": "yes"
+   },
+   "status": "200 OK",
+   "pair": "d4",
+   "body": {
+    "id": "pi_3Uh2…",
+    "object": "payment_intent",
+    "status": "requires_payment_method"
+   }
+  },
+  {
+   "id": "d5",
+   "kind": "response",
+   "from": "api",
+   "to": "page",
+   "title": "The real response",
+   "section": "Forward",
+   "source": "server/run.mjs:137-141, server/run.mjs:148",
+   "alt": {
+    "d": "allowed",
+    "o": "yes"
+   },
+   "status": "200 OK",
+   "pair": "d2",
+   "body": {
+    "status": 200,
+    "statusText": "OK",
+    "ms": 412,
+    "headers": {
+     "request-id": "req_…"
+    },
+    "bodyType": "text",
+    "body": "{\"id\":\"pi_3Uh2…\",…}"
+   },
+   "note": "The server logs only vendor, method, host and status: never the key, path or body."
+  },
+  {
+   "id": "d6",
+   "kind": "async",
+   "from": "page",
+   "to": "you",
+   "title": "Show it next to the example",
+   "section": "Forward",
+   "source": "src/app.html:4366",
+   "alt": {
+    "d": "allowed",
+    "o": "yes"
+   },
+   "ui": true,
+   "method": "Screen",
+   "path": "Live response panel",
+   "ep": "LIVE 200",
+   "format": "fields",
+   "body": [
+    [
+     "Panel",
+     "status, timing, body, Request sent (keys masked)"
+    ]
+   ]
+  }
+ ]
+}

@@ -477,6 +477,16 @@ async function catalogTests() {
   ok(!E("FLOW.repo") && !d.querySelector("#side a.src") && d.querySelector("#side code.src"), "a repo that isn't a GitHub, GitLab or Bitbucket URL is dropped, and sources show as plain text");
   E("state.mode = 'edit'; state.sel = null; render()");
 
+  // the diagram the skill generated from this repo imports and draws
+  { const gen = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../skill/examples/sequence-demo.json"), "utf8"));
+    w.__gen = gen;
+    E("FLOW = normalizeFlow(window.__gen); state.choice = {}; state.sel = null; state.folded.clear(); state.mode = 'view'; commit(); render()");
+    ok(E("FLOW.messages.length") === gen.messages.length && E("FLOW.decisions.length") === 3 && E("FLOW.repo") === gen.repo, "the generated diagram imports whole, with its decisions and repo");
+    ok(E("VIS.filter(m => m.kind === 'divider').length") === 4 && E("LAYOUT.frames.length") === 3, "it draws four flows and a frame for each decision");
+    E("state.sel = 'b7'; render()");
+    ok([...d.querySelectorAll("#side a.src")].some(a => /github\.com\/gtfoo\/sequence-demo\/blob\/f5d9aa7[0-9a-f]+\/server\/demos\.mjs#L128-L140/.test(a.href)), "a step's source links to the exact lines at the commit it was generated from"); }
+  E("state.mode = 'edit'; state.sel = null; render()");
+
   // start a new section at a step
   E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; commit(); render()");
   { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y"));

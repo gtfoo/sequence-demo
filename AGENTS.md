@@ -124,6 +124,25 @@ card payment with 3D Secure, an issuer decision and a refund.
   `window.Stripe`, `RTCPeerConnection` and `ElevenLabsClient`, so nothing
   fetches a vendor.
 
+## Mapping a codebase (`skill/`)
+
+- `skill/SKILL.md` is a skill people give their own agent (Claude Code, Codex)
+  to read their repo and write a diagram: survey entry points and services,
+  pick 3 to 8 journeys (one flow each), trace them through the code, draw only
+  boundary crossings, and cite `source: "path:line"` on every arrow.
+  `skill/format.md` documents the JSON (one diagram, or a bundle of several);
+  `skill/validate.mjs` (no dependencies) checks structure, that each source
+  file and line exists, and that no key or `.env` value is in it.
+  `scripts/build.sh` ships all three at `/skill/`. **Keep format.md in step
+  with `normalizeFlow()`** when the data model changes.
+- A diagram may carry `repo` (GitHub, GitLab or Bitbucket https URL) and `ref`;
+  the sidebar then links each source to its lines (`sourceLinks()`).
+- `skill/examples/sequence-demo.json` is this repo mapped by the skill, pinned
+  to commit `f5d9aa7`, so its links stay right while the code moves on. Its
+  local line numbers drift, so it's import-tested, not re-validated, in CI.
+- Next (not built): import a file or a bundle directly (drag and drop, one demo
+  per bundle entry).
+
 ## API catalogs (the endpoint picker)
 
 - In Edit mode a step's sidebar has a typeahead: choose an API, type, and
@@ -174,7 +193,7 @@ card payment with 3D Secure, an issuer decision and a refund.
 ## Tests
 
 `npm test` builds, then runs four suites: `tests/editor.test.js` (the page in
-jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates for every API, empty branches, folding, reset to template, source links; 183 checks),
+jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates for every API, empty branches, folding, reset to template, source links, the generated example; 186 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
 the real magic link; 39), `tests/run.test.mjs` (the relay against a local fake
 vendor; 23) and `tests/client.test.mjs` (the real page against a

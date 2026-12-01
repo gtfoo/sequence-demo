@@ -130,6 +130,7 @@ diagrams"), each with its own title. Sequence Demo imports each as its own demo.
 3. Write the file to `sequence-demo.json` in the repo root (or the path the user
    asked for). Don't commit it unless the user asks.
 4. Tell the user, briefly: which journeys you mapped and which you left out, any
-   steps marked illustrative and why, and how to open it: go to
-   https://sequence-demo.gtfoo.com, switch to **Edit**, open **Flow settings**
-   (click empty space), choose **Import JSON**, and paste the file.
+   steps marked illustrative and why, and how to open it: drop the file onto
+   https://sequence-demo.gtfoo.com (or New demo → **Import a file…**). Signed
+   in, each diagram in it becomes its own demo; signed out, the first one opens
+   in the browser.

@@ -440,6 +440,22 @@ try {
   ok(await until(() => p.E("runLive.get('q3') && runLive.get('q3').res && JSON.parse(runLive.get('q3').res.body).conversation_id") === "conv_test_1" && p.E("__el.ended")), "Hang up ends the conversation and records its id");
   p.E("csClose()");
   ok((await fetch(`${B}/vendor/elevenlabs-client.iife.js`, { method: "HEAD" })).status === 200 && (await fetch(`${B}/vendor/libsamplerate.worklet.js`, { method: "HEAD" })).status === 200, "the ElevenLabs SDK and resampler are served from this site");
+  // importing files, signed in: each diagram becomes its own demo
+  {
+    const mk = title => ({ version: 1, title, participants: [{ id: "a", name: "A" }, { id: "b", name: "B" }], messages: [{ id: "m1", kind: "request", from: "a", to: "b", title: "Call", source: "x.ts:1" }] });
+    p.w.__bundle = JSON.stringify({ sequence_demo: "bundle", version: 1, demos: [mk("Mapped: accounts"), mk("Mapped: payments")] });
+    p.w.__one = JSON.stringify(mk("Mapped: one"));
+    click(p, p.d.querySelector("[data-a=home]"));
+    await until(() => p.E("home.on") && btn(p, /\+ New demo/));
+    click(p, btn(p, /\+ New demo/));
+    ok(await until(() => p.d.querySelector("#sheet [data-a=import-file]")), "New demo offers Import a file");
+    p.E("importFile(new File([window.__bundle], 'bundle.json', { type: 'application/json' }))");
+    ok(await until(() => p.E("home.on") && /Imported 2 demos: "Mapped: accounts", "Mapped: payments"/.test(p.d.getElementById("toastMsg").textContent), 6000), "importing a bundle makes one demo per diagram and shows them on Home");
+    { const r = await (await alex.pf(`${B}/api/demos`)).json(), titles = r.owned.map(d => d.title);
+      ok(titles.includes("Mapped: accounts") && titles.includes("Mapped: payments"), "both are saved in the account"); }
+    p.E("importFile(new File([window.__one], 'one.json', { type: 'application/json' }))");
+    ok(await until(() => p.E("acct.demo && acct.demo.title") === "Mapped: one" && !p.E("home.on") && p.E("FLOW.messages[0].source") === "x.ts:1", 6000), "importing one diagram saves it as a new demo and opens it, sources included");
+  }
   click(p, p.d.querySelector("[data-a=account]"));
   await until(() => btn(p, /^Sign out$/));
   ok(btn(p, /Add a passkey/) && /Passkeys/.test(modalText(p)), "the account dialog offers passkeys");

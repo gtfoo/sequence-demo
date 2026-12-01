@@ -140,8 +140,12 @@ card payment with 3D Secure, an issuer decision and a refund.
 - `skill/examples/sequence-demo.json` is this repo mapped by the skill, pinned
   to commit `f5d9aa7`, so its links stay right while the code moves on. Its
   local line numbers drift, so it's import-tested, not re-validated, in CI.
-- Next (not built): import a file or a bundle directly (drag and drop, one demo
-  per bundle entry).
+- **Importing** (`parseImport`, `importFlows`, `importFile`): drop a `.json`
+  anywhere, or New demo / Flow settings → Import a file. One diagram or a
+  bundle (at most 20, 5 MB). Signed in, each diagram becomes a new demo
+  (`saveAsNew`); signed out, the first replaces the browser's draft with Undo.
+  A pasted bundle goes the same way; a single pasted diagram still replaces the
+  open flow. Every diagram goes through `normalizeFlow()`.
 
 ## API catalogs (the endpoint picker)
 
@@ -193,12 +197,12 @@ card payment with 3D Secure, an issuer decision and a refund.
 ## Tests
 
 `npm test` builds, then runs four suites: `tests/editor.test.js` (the page in
-jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates for every API, empty branches, folding, reset to template, source links, the generated example; 186 checks),
+jsdom: clicks, drags, keys, the API picker, the right-click menu, pan limits, sections, customer screen settings, templates for every API, empty branches, folding, reset to template, source links, the generated example, file import; 196 checks),
 `tests/api.test.mjs` (a real server on a throwaway database, signed in through
 the real magic link; 39), `tests/run.test.mjs` (the relay against a local fake
 vendor; 23) and `tests/client.test.mjs` (the real page against a
 real server, as several people: sign-in, home, autosave, conflicts, sharing,
-gallery, Send, Run the flow, the customer screen with fake Stripe.js, WebRTC and ElevenLabs SDK, templates; 117). The server suites take an OS-assigned free port each run. Run it before calling anything
+gallery, Send, Run the flow, the customer screen with fake Stripe.js, WebRTC and ElevenLabs SDK, templates, file import; 121). The server suites take an OS-assigned free port each run. Run it before calling anything
 done, and against `out/index.html` after a build change
 (`node tests/editor.test.js out/index.html`). Change a check only when the
 example or the behaviour deliberately changed, and say so in the commit.

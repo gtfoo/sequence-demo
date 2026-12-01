@@ -487,6 +487,38 @@ async function catalogTests() {
     ok([...d.querySelectorAll("#side a.src")].some(a => /github\.com\/gtfoo\/sequence-demo\/blob\/f5d9aa7[0-9a-f]+\/server\/demos\.mjs#L128-L140/.test(a.href)), "a step's source links to the exact lines at the commit it was generated from"); }
   E("state.mode = 'edit'; state.sel = null; render()");
 
+  // importing a file (signed out: the first diagram replaces this browser's draft)
+  {
+    const tick2 = () => new Promise(r => setTimeout(r, 30));
+    const mk = (title, extra = {}) => ({ version: 1, title, participants: [{ id: "a", name: "A" }, { id: "b", name: "B" }], messages: [{ id: "m1", kind: "request", from: "a", to: "b", title: "Call" }], ...extra });
+    w.__one = JSON.stringify(mk("Imported one"));
+    w.__bundle = JSON.stringify({ sequence_demo: "bundle", version: 1, demos: [mk("Bundle A"), mk("Bundle B"), { title: "broken" }] });
+    E("FLOW = normalizeFlow(buildFullExample()); state.mode = 'edit'; state.sel = null; state.focus = null; state.importOpen = false; commit(); render()");
+    ok(E("parseImport('{').error").includes("isn't valid JSON") && E("parseImport(JSON.stringify({ sequence_demo: 'bundle', demos: [] })).error").includes("no diagrams"), "a broken file or an empty bundle is refused with a reason");
+    ok(E("parseImport(window.__bundle).flows.length") === 2 && E("parseImport(window.__bundle).bad.length") === 1, "a bundle's readable diagrams are kept and the broken one is reported");
+    ok(!!d.querySelector('#side [data-a="import-file"]') && /Paste JSON/.test(d.getElementById("side").textContent), "flow settings offer Import a file next to Paste JSON");
+    E("importFile(new File([window.__one], 'one.json', { type: 'application/json' }))"); await tick2();
+    ok(E("FLOW.title") === "Imported one" && /Loaded "Imported one"/.test(d.getElementById("toastMsg").textContent), "importing a file signed out loads it into this browser's draft");
+    click(d.getElementById("undoBtn"));
+    ok(E("FLOW.title") === "Card payment with Stripe", "and Undo puts the previous flow back");
+    E("importFile(new File(['hello'], 'notes.txt', { type: 'text/plain' }))"); await tick2();
+    ok(/Choose a \.json file/.test(d.getElementById("toastMsg").textContent) && E("FLOW.title") === "Card payment with Stripe", "a non-JSON file is refused");
+    // drop a bundle on the page
+    const drop = (type, files) => { const ev = new w.Event(type, { bubbles: true, cancelable: true }); Object.defineProperty(ev, "dataTransfer", { value: { types: ["Files"], files, dropEffect: "" } }); d.getElementById("canvas").dispatchEvent(ev); return ev; };
+    drop("dragenter", []);
+    ok(!d.getElementById("dropHint").hidden && /Drop to import/.test(d.getElementById("dropHint").textContent), "dragging a file over the page shows where to drop it");
+    const ev = drop("drop", [new w.File([w.__bundle], "bundle.json", { type: "application/json" })]); await tick2();
+    ok(ev.defaultPrevented && d.getElementById("dropHint").hidden, "dropping it is handled by the page, not the browser");
+    ok(E("FLOW.title") === "Bundle A" && /Sign in to import all 2 as separate demos/.test(d.getElementById("toastMsg").textContent) && /Skipped 1/.test(d.getElementById("toastMsg").textContent), "a dropped bundle loads its first diagram, says signing in imports them all, and counts the broken one");
+    click(d.getElementById("undoBtn"));
+    // a pasted bundle goes the same way
+    E("state.importOpen = true; renderSide()"); d.getElementById("importBox").value = w.__bundle;
+    click(d.querySelector('#side [data-act="import-load"]')); await tick2();
+    ok(E("FLOW.title") === "Bundle A", "pasting a bundle imports it like a file");
+    click(d.getElementById("undoBtn"));
+    E("state.importOpen = false; state.mode = 'edit'; render()");
+  }
+
   // start a new section at a step
   E("FLOW = normalizeFlow(buildFullExample()); state.choice = {}; state.mode = 'edit'; commit(); render()");
   { const [x, y] = toClient(E('(cxOf("backend")+cxOf("stripe"))/2'), E("byId.m3._y"));

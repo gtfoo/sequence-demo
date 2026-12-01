@@ -452,6 +452,12 @@ body.commenting .msg:hover .hit { fill: color-mix(in srgb, var(--pc) 8%, transpa
 .cs-l.user b { color: var(--c-blue); }
 .cs-l.agent b { color: var(--c-violet); }
 .cs-l.error { color: var(--c-red); }
+.tpl-import { border-style: dashed; }
+.drop-hint { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); pointer-events: none; }
+.drop-hint > div { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 28px 40px; border: 2px dashed var(--muted); border-radius: 16px; background: var(--panel); color: var(--fg); }
+.drop-hint b { font-size: 16px; }
+.drop-hint span { color: var(--muted); font-size: 13px; }
+.drop-hint[hidden] { display: none; }
 .tpl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 12px; }
 .tpl { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; }
 .tpl:hover, .tpl:focus-visible { border-color: var(--line-2); background: var(--sel); }
@@ -2469,7 +2475,8 @@ function sideEditOverview() {
       <p class="muted">${SAVED_TEXT()}. Shared editing comes with workspaces.</p>
       <div class="rowbtns" style="margin-top:8px">
         <button class="btn" type="button" data-act="copy-json">Copy JSON</button>
-        <button class="btn" type="button" data-act="import-toggle">${state.importOpen ? "Close import" : "Import JSON"}</button>
+        <button class="btn" type="button" data-a="import-file">Import a file</button>
+        <button class="btn" type="button" data-act="import-toggle">${state.importOpen ? "Close paste" : "Paste JSON"}</button>
         <button class="btn danger" type="button" data-act="reset">${Date.now() - resetArmed < 4000 ? "Click again to reset" : FLOW.template && FLOW.template !== "stripe" ? "Reset to template" : "Reset to example"}</button>
       </div>
       <div ${state.importOpen ? "" : "hidden"} style="margin-top:10px;display:flex;flex-direction:column;gap:8px">
@@ -2811,7 +2818,10 @@ function flowAction(a, t) {
   } else if (a === "import-toggle") { state.importOpen = !state.importOpen; renderSide(); }
   else if (a === "import-load") {
     const box = $("importBox"); let f;
-    try { f = normalizeFlow(JSON.parse(box.value)); } catch (x) { toast("That isn't a flow JSON: " + x.message); return; }
+    const r = parseImport(box.value);
+    if (r.error) { toast(r.error); return; }
+    if (r.bundle) { importFlows(r.flows, r.bad); return; }
+    f = r.flows[0];
     FLOW = f; state.sel = null; state.focus = null; state.choice = {}; state.importOpen = false;
     commit(); render(); fit(); toast(`Loaded "${FLOW.title}".`, "Undo", undo);
   } else if (a === "reset") {
@@ -3804,8 +3814,94 @@ const TEMPLATES = [
 function showNewDemo() {
   openModal(`<div class="eyebrow">New demo</div><h2>Start from</h2>
     <p class="muted">Each template is a working flow for one API. Select a step to send it with your own test keys, or press Run the flow live.</p>
-    <div class="tpl-list">${TEMPLATES.map(t => `<button type="button" class="tpl" data-a="new-from" data-t="${t.id}"><b>${esc(t.title)}</b><span>${esc(t.desc)}</span></button>`).join("")}</div>`, { label: "New demo", wide: true });
+    <div class="tpl-list">${TEMPLATES.map(t => `<button type="button" class="tpl" data-a="new-from" data-t="${t.id}"><b>${esc(t.title)}</b><span>${esc(t.desc)}</span></button>`).join("")}
+      <button type="button" class="tpl tpl-import" data-a="import-file"><b>Import a file…</b><span>A diagram .json, or a bundle of them, such as one your coding agent made with the skill. You can also drop the file anywhere.</span></button></div>`, { label: "New demo", wide: true });
 }
+/* ---------------- importing diagrams (a file, a drop, or a pasted bundle) ---------------- */
+/* A file holds one diagram, or a bundle: { sequence_demo: "bundle", demos: [ … ] } (skill/format.md).
+   Signed in, each diagram becomes a new demo in the account. Signed out, the first one replaces this
+   browser's draft (with Undo), since a draft holds only one. */
+const IMPORT_MAX_BYTES = 5 * 1024 * 1024, IMPORT_MAX_DEMOS = 20;
+function parseImport(text) {
+  let doc;
+  try { doc = JSON.parse(text); } catch (e) { return { error: `That file isn't valid JSON (${e.message}).` }; }
+  const bundle = doc && doc.sequence_demo === "bundle";
+  const list = bundle ? (Array.isArray(doc.demos) ? doc.demos : []) : [doc];
+  if (!list.length) return { error: "That bundle has no diagrams in it." };
+  if (list.length > IMPORT_MAX_DEMOS) return { error: `That bundle has ${list.length} diagrams; import at most ${IMPORT_MAX_DEMOS} at a time.` };
+  const flows = [], bad = [];
+  list.forEach((d, i) => { try { flows.push(normalizeFlow(d)); } catch (e) { bad.push(`${bundle ? `diagram ${i + 1}` : "it"}: ${e.message}`); } });
+  if (!flows.length) return { error: `Nothing to import: ${bad.join("; ")}` };
+  return { flows, bad, bundle };
+}
+async function importFlows(flows, bad = []) {
+  const skipped = bad.length ? ` Skipped ${bad.length} that couldn't be read.` : "";
+  if (acct.user) {
+    const made = [];
+    for (const f of flows) {
+      const d = await saveAsNew(f.title, f);
+      if (!d) break; // saveAsNew already said why
+      made.push({ ...d, data: f });
+    }
+    if (!made.length) return false;
+    closeModal(true);
+    if (made.length === 1) {
+      setDemo(made[0], true); setMode("view"); fit();
+      toast(`Imported "${made[0].title}" as a new demo.${skipped}`);
+    } else {
+      await showHome();
+      toast(`Imported ${made.length} demos: ${made.map(d => `"${d.title}"`).join(", ")}.${made.length < flows.length ? ` ${flows.length - made.length} weren't saved.` : ""}${skipped}`);
+    }
+    return true;
+  }
+  if (typeof home !== "undefined" && home.on) hideHome();
+  closeModal(true);
+  FLOW = flows[0]; state.sel = null; state.focus = null; state.choice = {}; state.importOpen = false; state.folded.clear();
+  commit(); render(); fit();
+  toast(`Loaded "${FLOW.title}".${flows.length > 1 ? ` Sign in to import all ${flows.length} as separate demos; this browser's draft holds one.` : ""}${skipped}`, "Undo", undo);
+  return true;
+}
+async function importFile(file) {
+  if (!file) return;
+  if (file.size > IMPORT_MAX_BYTES) { toast("That file is over 5 MB, too big for a diagram."); return; }
+  if (!/\.json$/i.test(file.name || "") && !/json/.test(file.type || "")) { toast("Choose a .json file: a diagram, or a bundle of them."); return; }
+  let text;
+  try {
+    text = typeof file.text === "function" ? await file.text()
+      : await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => rej(fr.error); fr.readAsText(file); });
+  } catch (err) { toast("Couldn't read that file." + (err && err.message ? " " + err.message : "")); return; }
+  const r = parseImport(text);
+  if (r.error) { toast(r.error); return; }
+  await importFlows(r.flows, r.bad);
+}
+function pickImportFile() {
+  let input = $("importFile");
+  if (!input) {
+    input = document.createElement("input");
+    input.type = "file"; input.id = "importFile"; input.accept = ".json,application/json"; input.hidden = true;
+    input.addEventListener("change", () => { const f = input.files && input.files[0]; input.value = ""; importFile(f); });
+    document.body.appendChild(input);
+  }
+  input.click();
+}
+/* Drop a .json file anywhere on the page. */
+let dragDepth = 0;
+const dragHasFile = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
+function dropHint(on) {
+  let el = $("dropHint");
+  if (!el && on) { el = document.createElement("div"); el.id = "dropHint"; el.className = "drop-hint"; el.innerHTML = `<div><b>Drop to import</b><span>A diagram .json, or a bundle of them</span></div>`; document.body.appendChild(el); }
+  if (el) el.hidden = !on;
+}
+document.addEventListener("dragenter", e => { if (!dragHasFile(e)) return; e.preventDefault(); dragDepth++; dropHint(true); });
+document.addEventListener("dragover", e => { if (!dragHasFile(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
+document.addEventListener("dragleave", e => { if (!dragHasFile(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) dropHint(false); });
+document.addEventListener("drop", e => {
+  if (!dragHasFile(e)) return;
+  e.preventDefault(); dragDepth = 0; dropHint(false);
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (e.dataTransfer.files.length > 1) toast("Drop one file at a time; importing the first. A bundle file can hold several diagrams.");
+  importFile(f);
+});
 /* What Reset goes back to: the template this demo was made from. Demos made before templates were remembered
    are matched by their title; anything else resets to the Stripe example. */
 function resetTemplate() {
@@ -3954,6 +4050,7 @@ document.addEventListener("click", async e => {
     case "my-demos": if (!(await showHome(true))) showMyDemos(); break;
     case "new-blank": showNewDemo(); break;
     case "new-from": newBlankDemo(b.dataset.t); break;
+    case "import-file": pickImportFile(); break;
     case "save-local": saveLocalAsDemo(); break;
     case "go-local": await flushSave(); closeModal(true); closeDemo(true); break;
     case "open": closeModal(true); await openDemo(b.dataset.id, true); break;

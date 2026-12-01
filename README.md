@@ -39,8 +39,9 @@ Interactive sequence diagrams for presales demos.
 - **Map your own app:** give your coding agent the skill at
   https://sequence-demo.gtfoo.com/skill/SKILL.md and ask it to map your repo.
   It writes a diagram (one flow per user journey, every arrow linked to the
-  line of code that does it), checks it with `validate.mjs`, and you import it
-  (Edit → Flow settings → Import JSON). `skill/examples/sequence-demo.json` is
+  line of code that does it), checks it with `validate.mjs`, and you drop the
+  file onto the page (or New demo → Import a file). A bundle becomes one demo
+  per diagram. `skill/examples/sequence-demo.json` is
   this repo, mapped that way.
 - **Accounts and sharing (optional):** sign in with an emailed link or a
   passkey to save demos to your account. Share a demo by link (view only),
@@ -64,6 +65,6 @@ npm test             # builds, then 272 end-to-end checks (page, API, page + API
 ```
 
 Open `out/index.html` in a browser. Edits are saved in that browser only;
-use **Copy JSON** and **Import JSON** in Flow settings to move a flow.
+use **Copy JSON**, **Import a file** and **Paste JSON** in Flow settings to move a flow.
 
 Deployed at https://sequence-demo.gtfoo.com as a static site.

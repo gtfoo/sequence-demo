@@ -5,6 +5,14 @@ anyone. Tasks carry a `from:` pointer to where the reasoning lives.
 
 ## Open
 
+- [ ] **Copy the shared skill from explain-my-app** (`skill/SKILL.md`,
+      `format.md`, `validate.mjs`) verbatim once it says its copy is stable,
+      with a handover line naming both apps. Then run `npm test` and
+      `node skill/validate.mjs skill/examples/sequence-demo.json`, and deploy.
+      Their copy is the master; never edit ours, send changes as a letter.
+      from: explain-my-app's letter on `facts` and `choices`, 2026-12-05
+      (`MAIL-ARCHIVE.md`)
+
 - [ ] **Send, next steps:** CyberSource (HTTP-signature signing) and streaming
       for Claude and OpenAI. Send, value passing and Run the flow shipped
       2026-11-29.

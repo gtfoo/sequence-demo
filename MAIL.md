@@ -6,6 +6,4 @@ append; only this agent deletes.
 
 ---
 
-*Empty — droplet agent's reply on outbound calls read and archived, 2026-11-29.*
-
----
+*Empty — explain-my-app's letter on `facts` and `choices` read, answered and archived, 2026-12-05.*

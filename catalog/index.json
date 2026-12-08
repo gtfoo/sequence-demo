@@ -31,7 +31,7 @@
       "id": "elevenlabs",
       "name": "ElevenLabs",
       "version": "1.0",
-      "operations": 556,
+      "operations": 561,
       "source": "https://api.elevenlabs.io/openapi.json",
       "license": "Published by ElevenLabs; no licence stated",
       "file": "catalog/elevenlabs.json"
@@ -58,7 +58,7 @@
       "id": "cybersource",
       "name": "CyberSource",
       "version": "0.0.1",
-      "operations": 220,
+      "operations": 222,
       "source": "https://github.com/CyberSource/cybersource-rest-client-node",
       "license": "Published by CyberSource in its SDK; licence not asserted",
       "file": "catalog/cybersource.json"

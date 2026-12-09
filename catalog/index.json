@@ -13,7 +13,7 @@
       "id": "anthropic",
       "name": "Claude (Anthropic)",
       "version": "2026-10-21",
-      "operations": 338,
+      "operations": 357,
       "source": "https://platform.claude.com/llms.txt",
       "license": "From Anthropic's public API reference; no downloadable spec is published",
       "file": "catalog/anthropic.json"

@@ -22,7 +22,7 @@
       "id": "openai",
       "name": "OpenAI (ChatGPT API)",
       "version": "2.3.0",
-      "operations": 392,
+      "operations": 396,
       "source": "https://github.com/openai/openai-openapi",
       "license": "MIT (OpenAI)",
       "file": "catalog/openai.json"
@@ -31,7 +31,7 @@
       "id": "elevenlabs",
       "name": "ElevenLabs",
       "version": "1.0",
-      "operations": 561,
+      "operations": 565,
       "source": "https://api.elevenlabs.io/openapi.json",
       "license": "Published by ElevenLabs; no licence stated",
       "file": "catalog/elevenlabs.json"

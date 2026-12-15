@@ -13,7 +13,7 @@
       "id": "anthropic",
       "name": "Claude (Anthropic)",
       "version": "2026-10-21",
-      "operations": 399,
+      "operations": 400,
       "source": "https://platform.claude.com/llms.txt",
       "license": "From Anthropic's public API reference; no downloadable spec is published",
       "file": "catalog/anthropic.json"
@@ -40,7 +40,7 @@
       "id": "twilio",
       "name": "Twilio",
       "version": "1.0.0 · 1.0.0",
-      "operations": 254,
+      "operations": 256,
       "source": "https://github.com/twilio/twilio-oai",
       "license": "MIT (Twilio)",
       "file": "catalog/twilio.json"

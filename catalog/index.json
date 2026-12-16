@@ -22,7 +22,7 @@
       "id": "openai",
       "name": "OpenAI (ChatGPT API)",
       "version": "2.3.0",
-      "operations": 396,
+      "operations": 406,
       "source": "https://github.com/openai/openai-openapi",
       "license": "MIT (OpenAI)",
       "file": "catalog/openai.json"

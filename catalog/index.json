@@ -13,7 +13,7 @@
       "id": "anthropic",
       "name": "Claude (Anthropic)",
       "version": "2026-10-21",
-      "operations": 400,
+      "operations": 411,
       "source": "https://platform.claude.com/llms.txt",
       "license": "From Anthropic's public API reference; no downloadable spec is published",
       "file": "catalog/anthropic.json"
@@ -31,7 +31,7 @@
       "id": "elevenlabs",
       "name": "ElevenLabs",
       "version": "1.0",
-      "operations": 573,
+      "operations": 583,
       "source": "https://api.elevenlabs.io/openapi.json",
       "license": "Published by ElevenLabs; no licence stated",
       "file": "catalog/elevenlabs.json"
